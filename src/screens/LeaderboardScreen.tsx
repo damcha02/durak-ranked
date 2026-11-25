@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { modeInfo, supabase } from '../lib'
+import { modeInfo, rpc, supabase } from '../lib'
 import type { Mode, Profile, Rating } from '../lib'
+import { TOURNAMENT, tournamentPhase } from '../anniversary'
+import type { TournamentRow } from '../anniversary'
 import { Avatar, MIN_RANKED_GAMES, MODE_CARD, ModeChips, PlayerName, formatRating, useBlue } from '../ui'
 
 // Top three as player cards with the rank as the corner index; everyone else as ledger rows.
@@ -141,6 +143,7 @@ export function LeaderboardScreen({ me }: { me: string }) {
           {MIN_RANKED_GAMES} games in a mode.
         </p>
       </header>
+      <TournamentSection me={me} />
       <ModeChips mode={mode} setMode={setMode} />
       <section aria-label={`${modeInfo(mode).name} standings`}>
         {loading ? (
@@ -154,5 +157,69 @@ export function LeaderboardScreen({ me }: { me: string }) {
         )}
       </section>
     </div>
+  )
+}
+
+/** The anniversary tournament (26–27 Nov): live standings, then the final result for a week. */
+function TournamentSection({ me }: { me: string }) {
+  const [phase] = useState(() => tournamentPhase()),
+    [rows, setRows] = useState<TournamentRow[] | null>(null)
+  useEffect(() => {
+    if (phase !== 'live' && phase !== 'over') return
+    let live = true
+    const load = () =>
+      rpc<TournamentRow[]>('tournament_standings')
+        .then(r => {
+          if (live) setRows(r || [])
+        })
+        .catch(console.error)
+    void load()
+    // Live standings move with every vote; refresh while the screen is open.
+    const id = phase === 'live' ? setInterval(load, 20000) : undefined
+    return () => {
+      live = false
+      clearInterval(id)
+    }
+  }, [phase])
+  if (phase === 'hidden' || phase === 'soon') return null
+  const ranked = (rows || []).filter(r => r.qualified),
+    waiting = (rows || []).filter(r => !r.qualified),
+    names = Object.fromEntries((rows || []).map(r => [r.user_id, r.username])),
+    asRatings: Rating[] = ranked.map(r => ({ ...r, rating: Number(r.rating), mode: TOURNAMENT.mode }))
+  return (
+    <section className="tournament stack sm" aria-labelledby="tournament-title">
+      <div className="tournamentHead">
+        <h2 id="tournament-title">
+          {phase === 'live' ? 'Anniversary tournament' : 'Anniversary tournament · final'}
+        </h2>
+        <p>
+          {modeInfo(TOURNAMENT.mode).name} games on 26–27 November count, and everyone takes part. The
+          tournament has its own rating, starting at {TOURNAMENT.start}; your normal rating changes as usual.
+          Play {TOURNAMENT.minGames} games to be ranked.{' '}
+          {phase === 'live'
+            ? 'Whoever leads at midnight on the 27th wins a deck of cards.'
+            : ranked[0]
+              ? `${ranked[0].username} wins the deck of cards.`
+              : 'Nobody played enough games to win.'}
+        </p>
+      </div>
+      {rows === null ? (
+        <p className="emptyNote">Loading…</p>
+      ) : ranked.length === 0 ? (
+        <p className="emptyNote">Nobody has played {TOURNAMENT.minGames} tournament games yet.</p>
+      ) : (
+        <Standings ratings={asRatings} names={names} me={me} mode={TOURNAMENT.mode} />
+      )}
+      {waiting.length > 0 && (
+        <p className="fieldHint">
+          Not ranked yet:{' '}
+          {waiting
+            .map(
+              r => `${r.username}${r.user_id === me ? ' (you)' : ''} (${TOURNAMENT.minGames - r.games} more)`,
+            )
+            .join(', ')}
+        </p>
+      )}
+    </section>
   )
 }

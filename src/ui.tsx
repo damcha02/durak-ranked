@@ -1,4 +1,6 @@
+import { Award, Cake } from 'lucide-react'
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { BADGES, knownBadges } from './anniversary'
 import { MODES, rpc } from './lib'
 import type { Mode, TableRow } from './lib'
 import { formatChance } from './lossChance'
@@ -318,7 +320,9 @@ export const deltaClass = (d: number) => (d > 0 ? 'gainDelta' : d < 0 ? 'lossDel
 // Reputation (public.player_reputation): 5 stars, minus one per dishonest vote in the last
 // REPUTATION_WINDOW voted games, never below 1. See supabase/migrations/202611200001_reputation.sql.
 export const REPUTATION_WINDOW = 30
-export type Reputation = { stars: number; dishonest: number; voted: number }
+// Badges arrive with the stars (see supabase/migrations/202611250001_anniversary_badges.sql); an
+// older server leaves them out.
+export type Reputation = { stars: number; dishonest: number; voted: number; badges?: string[] }
 /** Stars for these players; refetched when the set of players or `refresh` changes. */
 export function useReputation(ids: string[], refresh?: unknown) {
   const [reps, setReps] = useState<Record<string, Reputation>>({})
@@ -348,20 +352,48 @@ export const Stars = ({ rep }: { rep?: Reputation }) =>
       {rep.stars.toFixed(1)}
     </span>
   ) : null
+const BADGE_ICON = { founder: Award, anniversary: Cake }
+/** A player's badges as small icons (beside stars), or with their names when `named`. */
+export function Badges({ rep, named }: { rep?: Reputation; named?: boolean }) {
+  const ids = knownBadges(rep?.badges)
+  if (!ids.length) return null
+  return (
+    <span className={`badges ${named ? 'named' : ''}`}>
+      {ids.map(id => {
+        const Icon = BADGE_ICON[id]
+        return (
+          <span
+            key={id}
+            className="badge"
+            title={`${BADGES[id].name}: ${BADGES[id].about}`}
+            role={named ? undefined : 'img'}
+            aria-label={named ? undefined : `${BADGES[id].name} badge`}
+          >
+            <Icon size={named ? 15 : 13} aria-hidden="true" />
+            {named && BADGES[id].name}
+          </span>
+        )
+      })}
+    </span>
+  )
+}
 /** One player's stars with a short explanation, for the player sheet. */
 export function ReputationLine({ id, name }: { id: string; name: string }) {
   const rep = useReputation([id])[id]
   if (!rep) return null
   return (
-    <p className="reputationLine">
-      <Stars rep={rep} /> reputation
-      <small>
-        {rep.voted === 0
-          ? `${name} has not voted in a finished game yet.`
-          : rep.dishonest === 0
-            ? `Honest in all of their last ${rep.voted} voted ${rep.voted === 1 ? 'game' : 'games'}.`
-            : `${rep.dishonest} dishonest ${rep.dishonest === 1 ? 'vote' : 'votes'} in their last ${rep.voted} voted games.`}
-      </small>
-    </p>
+    <>
+      <Badges rep={rep} named />
+      <p className="reputationLine">
+        <Stars rep={rep} /> reputation
+        <small>
+          {rep.voted === 0
+            ? `${name} has not voted in a finished game yet.`
+            : rep.dishonest === 0
+              ? `Honest in all of their last ${rep.voted} voted ${rep.voted === 1 ? 'game' : 'games'}.`
+              : `${rep.dishonest} dishonest ${rep.dishonest === 1 ? 'vote' : 'votes'} in their last ${rep.voted} voted games.`}
+        </small>
+      </p>
+    </>
   )
 }

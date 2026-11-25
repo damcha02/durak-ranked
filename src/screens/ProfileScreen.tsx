@@ -6,6 +6,7 @@ import { streakLabel, streakPenaltyNext } from '../lossStreak'
 import type { RatedGame } from '../ratingChart'
 import { RatingChart } from '../RatingChart'
 import { THEMES } from '../theme'
+import { BADGES, knownBadges } from '../anniversary'
 import {
   Avatar,
   Button,
@@ -14,10 +15,12 @@ import {
   ModeChips,
   PlayerName,
   REPUTATION_WINDOW,
+  Badges,
   Stars,
   ThemeContext,
   dateTime,
   formatRating,
+  signed,
   useReputation,
 } from '../ui'
 import type { Action } from '../ui'
@@ -257,7 +260,7 @@ export function ProfileScreen({
               {accountEmail && <>{accountEmail} · </>}
               {myRep && (
                 <>
-                  <Stars rep={myRep} /> reputation
+                  <Stars rep={myRep} /> reputation <Badges rep={myRep} />
                 </>
               )}
             </p>
@@ -272,7 +275,7 @@ export function ProfileScreen({
             <h1>{who}</h1>
             {myRep && (
               <p>
-                <Stars rep={myRep} /> reputation
+                <Stars rep={myRep} /> reputation <Badges rep={myRep} />
               </p>
             )}
           </div>
@@ -325,6 +328,23 @@ export function ProfileScreen({
           })}
         </ul>
       </section>
+      {knownBadges(myRep?.badges).length > 0 && (
+        <section className="stack sm" aria-labelledby="badges-title">
+          <h2 id="badges-title" className="sectionTitle">
+            Badges
+          </h2>
+          <ul className="modeRows badgeRows">
+            {knownBadges(myRep?.badges).map(id => (
+              <li key={id} className="modeRow">
+                <Badges rep={{ ...myRep!, badges: [id] }} named />
+                <span className="modeText">
+                  <small>{BADGES[id].about}</small>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <section className="stack sm" aria-labelledby="reputation-title">
         <h2 id="reputation-title" className="sectionTitle">
           Reputation
@@ -363,6 +383,7 @@ export function ProfileScreen({
           is not dishonest. Stars come back as those votes get older.
         </p>
       </section>
+      <MonthReview me={me} />
       {total >= 10 ? (
         <section className="stack sm" aria-labelledby="stats-title">
           <h2 id="stats-title">Statistics</h2>
@@ -715,5 +736,95 @@ export function ProfileScreen({
         </Button>
       </section>
     </div>
+  )
+}
+
+type MonthReviewData = {
+  games: number
+  losses: number
+  days: number
+  players_met: number
+  longest_clean_run: number
+  favourite_mode: Mode | null
+  peak: { mode: Mode; rating: number } | null
+  best_gain: number | null
+  rival: { id: string; name: string; games: number } | null
+}
+/** Your first month in numbers (public.my_month_review): 26 Oct through 25 Nov 2026, all modes. */
+function MonthReview({ me }: { me: string }) {
+  const [r, setR] = useState<MonthReviewData | null>(null)
+  useEffect(() => {
+    let live = true
+    rpc<MonthReviewData>('my_month_review')
+      .then(x => {
+        if (live) setR(x)
+      })
+      .catch(console.error) // extra: Profile works without it
+    return () => {
+      live = false
+    }
+  }, [me])
+  if (!r || r.games === 0) return null
+  const plural = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`
+  return (
+    <section className="stack sm monthReview" aria-labelledby="month-review-title">
+      <h2 id="month-review-title">Your first month</h2>
+      <p className="fieldHint">26 October to 25 November, every mode.</p>
+      <dl className="statsGrid">
+        <div>
+          <dt>Games</dt>
+          <dd>{r.games.toLocaleString()}</dd>
+        </div>
+        <div>
+          <dt>Times durak</dt>
+          <dd>
+            {r.losses.toLocaleString()}
+            <small> · {Math.round((100 * r.losses) / r.games)}%</small>
+          </dd>
+        </div>
+        <div>
+          <dt>Days at the table</dt>
+          <dd>{r.days}</dd>
+        </div>
+        <div>
+          <dt>Longest run without losing</dt>
+          <dd>{plural(r.longest_clean_run, 'game', 'games')}</dd>
+        </div>
+        {r.peak && (
+          <div>
+            <dt>Peak rating</dt>
+            <dd>
+              {formatRating(r.peak.rating)}
+              <small> · {modeInfo(r.peak.mode).name}</small>
+            </dd>
+          </div>
+        )}
+        {r.best_gain !== null && Number(r.best_gain) > 0 && (
+          <div>
+            <dt>Best single game</dt>
+            <dd className="gainDelta">{signed(Number(r.best_gain))}</dd>
+          </div>
+        )}
+        {r.favourite_mode && (
+          <div>
+            <dt>Favourite mode</dt>
+            <dd>{modeInfo(r.favourite_mode).name}</dd>
+          </div>
+        )}
+        {r.rival && (
+          <div>
+            <dt>Played most with</dt>
+            <dd>
+              {r.rival.name}
+              <small> · {plural(Number(r.rival.games), 'game', 'games')}</small>
+            </dd>
+          </div>
+        )}
+        <div>
+          <dt>Players met</dt>
+          <dd>{r.players_met}</dd>
+        </div>
+      </dl>
+    </section>
   )
 }

@@ -3727,3 +3727,95 @@ select {
   color: var(--red);
   font-weight: 600;
 }
+
+/* Badges (supabase/migrations/202611250001_anniversary_badges.sql): brass icons beside the stars,
+   or named chips on Profile and the player sheet. */
+.badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  vertical-align: middle;
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--brass-tint);
+  color: var(--brass-ink);
+}
+.badges.named {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.badges.named .badge {
+  height: auto;
+  padding: 4px 10px 4px 8px;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.rowRep {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.seatMeta .badges {
+  margin-right: 4px;
+}
+
+/* Anniversary banner on Home (26 Nov 2026 only). */
+.anniversaryBanner {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 16px 18px;
+  border: 1px solid var(--brass);
+  border-radius: var(--radius);
+  background: var(--brass-tint);
+  color: var(--ink);
+}
+.anniversaryIcon {
+  flex: none;
+  color: var(--brass-ink);
+}
+.anniversaryBanner h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+.anniversaryBanner p {
+  margin: 4px 0 0;
+  color: var(--ink-2);
+}
+.anniversaryBanner .anniversaryStats {
+  color: var(--brass-ink);
+  font-weight: 700;
+}
+
+/* Anniversary tournament on Rankings. */
+.tournament {
+  padding: 16px;
+  border: 1px solid var(--brass);
+  border-radius: var(--radius);
+  background: var(--brass-tint);
+}
+.tournamentHead h2 {
+  margin: 0;
+}
+.tournamentHead p {
+  margin: 6px 0 0;
+  color: var(--ink-2);
+}
+
+/* Month 1 review on Profile: a note after the main figure. */
+.monthReview .statsGrid dd small {
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.badgeRows .modeRow > .badges {
+  flex: none;
+  width: 124px;
+}

@@ -25,6 +25,7 @@ import {
   PlayerName,
   STATUS_TEXT,
   Sheet,
+  Badges,
   Stars,
   dateTime,
   deltaClass,
@@ -599,6 +600,7 @@ export function TableScreen({
                       </button>
                     )}
                     <span className="rowRep">
+                      <Badges rep={reps[m.user_id]} />
                       <Stars rep={reps[m.user_id]} />
                     </span>
                   </li>
@@ -636,6 +638,7 @@ export function TableScreen({
                     {chances?.[m.user_id] && <ChanceLine chance={chances[m.user_id]} />}
                     {(host || reps[m.user_id]) && (
                       <span className="seatMeta">
+                        <Badges rep={reps[m.user_id]} />
                         <Stars rep={reps[m.user_id]} />
                         {host && (reps[m.user_id] ? ' · host' : 'host')}
                       </span>
