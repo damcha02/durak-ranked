@@ -270,7 +270,9 @@ export default function App() {
             return (
               <div className="stack sm">
                 <ReputationLine key={`rep-${person.id}`} id={person.id} name={person.name} />
-                {rel === 'friend' && <FriendStats key={person.id} id={person.id} name={person.name} />}
+                {rel === 'friend' && (
+                  <FriendStats key={person.id} id={person.id} name={person.name} me={user?.id || ''} />
+                )}
                 {rel === 'sent' && <p>You asked {person.name} to be friends. Waiting for them to accept.</p>}
                 {rel === 'incoming' && (
                   <>

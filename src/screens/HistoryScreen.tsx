@@ -7,11 +7,12 @@ import { Button, MODE_CARD, PlayerName, dateTime, deltaClass, listNames, signed 
 // Personal game history: every result the player took part in, from the server's ledger (nothing is re-rated here).
 const HISTORY_PAGE = 20
 
-const elo = (r: number) => r.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+export const elo = (r: number) =>
+  r.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
-const resultText = (state: Game['state'], losers: string[]) =>
+export const resultText = (state: Game['state'], losers: string[]) =>
   state === 'confirmed'
     ? `${capitalize(losers[0] || 'someone')} lost`
     : state === 'tied'

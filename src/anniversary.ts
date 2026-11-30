@@ -13,8 +13,13 @@ export const zurichDate = (at: Date) =>
 
 export const isAnniversaryDay = (at: Date = new Date()) => zurichDate(at) === ANNIVERSARY_DAY
 
-export type BadgeId = 'founder' | 'anniversary'
+export type BadgeId = 'tournament_winner' | 'founder' | 'anniversary'
 export const BADGES: Record<BadgeId, { name: string; about: string }> = {
+  // supabase/migrations/202611300001_tournament_winner_badge.sql
+  tournament_winner: {
+    name: 'Tournament winner',
+    about: 'Won the anniversary tournament on 26–27 November 2026.',
+  },
   founder: { name: 'Founder', about: 'Played in the first month of Durak Ranked.' },
   anniversary: {
     name: 'One month',
@@ -33,15 +38,13 @@ export const TOURNAMENT = {
   minGames: 5,
   firstDay: '2026-11-26',
   lastDay: '2026-11-27',
-  // Final standings stay on Rankings for a week afterwards.
-  shownUntil: '2026-12-04',
 }
 export type TournamentPhase = 'soon' | 'live' | 'over' | 'hidden'
 export const tournamentPhase = (at: Date = new Date()): TournamentPhase => {
   const d = zurichDate(at)
   if (d < TOURNAMENT.firstDay) return d === '2026-11-25' ? 'soon' : 'hidden'
-  if (d <= TOURNAMENT.lastDay) return 'live'
-  return d < TOURNAMENT.shownUntil ? 'over' : 'hidden'
+  // Afterwards the final standings sit behind "Past tournaments" on Rankings.
+  return d <= TOURNAMENT.lastDay ? 'live' : 'over'
 }
 export type TournamentRow = {
   user_id: string

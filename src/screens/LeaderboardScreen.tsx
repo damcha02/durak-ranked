@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { modeInfo, rpc, supabase } from '../lib'
 import type { Mode, Profile, Rating } from '../lib'
@@ -143,7 +144,7 @@ export function LeaderboardScreen({ me }: { me: string }) {
           {MIN_RANKED_GAMES} games in a mode.
         </p>
       </header>
-      <TournamentSection me={me} />
+      {tournamentPhase() === 'live' && <TournamentSection me={me} />}
       <ModeChips mode={mode} setMode={setMode} />
       <section aria-label={`${modeInfo(mode).name} standings`}>
         {loading ? (
@@ -156,11 +157,35 @@ export function LeaderboardScreen({ me }: { me: string }) {
           <Standings ratings={ratings} names={names} me={me} mode={mode} />
         )}
       </section>
+      {tournamentPhase() === 'over' && <PastTournaments me={me} />}
     </div>
   )
 }
 
-/** The anniversary tournament (26–27 Nov): live standings, then the final result for a week. */
+/** Finished tournaments, folded away under a small button at the bottom of Rankings. */
+function PastTournaments({ me }: { me: string }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <section className="stack sm pastTournaments">
+      <button
+        className="linkButton"
+        aria-expanded={open}
+        aria-controls="past-tournaments"
+        onClick={() => setOpen(o => !o)}
+      >
+        {open ? 'Hide past tournaments' : 'Show past tournaments'}
+        <ChevronDown size={18} className={open ? 'flip' : ''} aria-hidden="true" />
+      </button>
+      {open && (
+        <div id="past-tournaments">
+          <TournamentSection me={me} />
+        </div>
+      )}
+    </section>
+  )
+}
+
+/** The anniversary tournament (26–27 Nov): live standings, then the final result. */
 function TournamentSection({ me }: { me: string }) {
   const [phase] = useState(() => tournamentPhase()),
     [rows, setRows] = useState<TournamentRow[] | null>(null)

@@ -1,15 +1,30 @@
 import { useCallback, useEffect, useState } from 'react'
 import { MODES, errorMessage, modeInfo, rpc, supabase } from '../lib'
-import type { Mode, Rating } from '../lib'
+import type { HistoryGame, Mode, Rating } from '../lib'
 import type { RatedGame } from '../ratingChart'
 import { RatingChart } from '../RatingChart'
 import { Standings } from './LeaderboardScreen'
-import { Button, MIN_FRIEND_GAMES, ModeChips, PlayerName, formatRating } from '../ui'
+import { elo, resultText } from './HistoryScreen'
+import {
+  Button,
+  MIN_FRIEND_GAMES,
+  MODE_CARD,
+  ModeChips,
+  PlayerName,
+  dateTime,
+  deltaClass,
+  formatRating,
+  signed,
+} from '../ui'
 import type { Action } from '../ui'
 
-// A friend's ratings and Elo chart, shown in the player sheet. The chart opens on the mode they play most.
-export function FriendStats({ id, name }: { id: string; name: string }) {
+// A friend's win rate, ratings, Elo chart and last games, shown in the player sheet. The chart opens on
+// the mode they play most.
+const FRIEND_RECENT = 4
+export function FriendStats({ id, name, me }: { id: string; name: string; me: string }) {
   const [ratings, setRatings] = useState<Rating[] | null>(null),
+    [recent, setRecent] = useState<HistoryGame[] | null>(null),
+    [recentError, setRecentError] = useState(''),
     [mode, setMode] = useState<Mode | null>(null),
     [chart, setChart] = useState<{ mode: Mode; games: RatedGame[] } | null>(null),
     [error, setError] = useState('')
@@ -42,6 +57,19 @@ export function FriendStats({ id, name }: { id: string; name: string }) {
     }
   }, [id])
   useEffect(() => {
+    let live = true
+    rpc<HistoryGame[]>('friend_game_history', { p_user: id, p_limit: FRIEND_RECENT })
+      .then(rows => {
+        if (live) setRecent(rows || [])
+      })
+      .catch(e => {
+        if (live) setRecentError(errorMessage(e))
+      })
+    return () => {
+      live = false
+    }
+  }, [id])
+  useEffect(() => {
     if (!mode) return
     let live = true
     setError('')
@@ -57,10 +85,25 @@ export function FriendStats({ id, name }: { id: string; name: string }) {
     }
   }, [id, mode])
   const r = mode ? ratings?.find(x => x.mode === mode) : undefined,
-    info = modeInfo(mode || 'natural')
+    info = modeInfo(mode || 'natural'),
+    total = (ratings || []).reduce((t, x) => t + x.games, 0),
+    lost = (ratings || []).reduce((t, x) => t + x.losses, 0)
+  const pct = (games: number, losses: number) => `${Math.round((100 * Math.max(0, games - losses)) / games)}%`
   return (
     <div className="stack sm">
       <p>{name} is your friend.</p>
+      {total > 0 && (
+        <dl className="statsGrid">
+          <div>
+            <dt>Win rate</dt>
+            <dd>{pct(total, lost)}</dd>
+          </div>
+          <div>
+            <dt>Games with a result</dt>
+            <dd>{total.toLocaleString()}</dd>
+          </div>
+        </dl>
+      )}
       {mode && <ModeChips mode={mode} setMode={setMode} />}
       <div className="chartCard">
         <h3>
@@ -69,7 +112,7 @@ export function FriendStats({ id, name }: { id: string; name: string }) {
             <small className="chartMeta">
               {' '}
               · {formatRating(r.rating)} Elo · {r.games} {r.games === 1 ? 'game' : 'games'} · {r.losses}{' '}
-              {r.losses === 1 ? 'loss' : 'losses'}
+              {r.losses === 1 ? 'loss' : 'losses'} · {pct(r.games, r.losses)} won
             </small>
           )}
         </h3>
@@ -87,6 +130,48 @@ export function FriendStats({ id, name }: { id: string; name: string }) {
           </p>
         )}
       </div>
+      <h3 className="subTitle">Last games</h3>
+      {recentError ? (
+        <p className="emptyNote" role="alert">
+          {recentError}
+        </p>
+      ) : !recent ? (
+        <p className="emptyNote">Loading…</p>
+      ) : recent.length ? (
+        <ol className="gameLog">
+          {recent.map(g => {
+            const card = MODE_CARD[g.mode],
+              delta = Number(g.delta),
+              losers = g.loser_ids.map((x, i) => (x === me ? 'you' : g.loser_names[i]))
+            return (
+              <li key={g.game_id} className={`logItem ${g.state}`}>
+                <div className="logSummary">
+                  <span className={`logSuit ${card.red ? 'red' : ''}`} aria-hidden="true">
+                    {card.suit}
+                  </span>
+                  <span className="logMain">
+                    <b>{modeInfo(g.mode).name}</b>
+                    <small>
+                      {dateTime(g.played_at)} · <span className="nowrap">{g.player_count} players</span>
+                    </small>
+                    <small className="logResult">{resultText(g.state, losers)}</small>
+                    <small className="logElo">
+                      Elo {elo(Number(g.rating_before))} → {elo(Number(g.rating_after))}
+                    </small>
+                  </span>
+                  <span className="logRating">
+                    <strong className={deltaClass(delta)} aria-label={`Rating change ${signed(delta)}`}>
+                      {signed(delta)}
+                    </strong>
+                  </span>
+                </div>
+              </li>
+            )
+          })}
+        </ol>
+      ) : (
+        <p className="emptyNote">{name} has no games yet.</p>
+      )}
     </div>
   )
 }

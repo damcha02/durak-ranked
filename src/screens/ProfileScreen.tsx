@@ -1,4 +1,4 @@
-import { LogOut } from 'lucide-react'
+import { ChevronDown, LogOut } from 'lucide-react'
 import { useContext, useEffect, useState } from 'react'
 import { MODES, date, errorMessage, modeInfo, rpc, supabase } from '../lib'
 import type { Mode, Profile, Rating } from '../lib'
@@ -387,6 +387,25 @@ export function ProfileScreen({
       {total >= 10 ? (
         <section className="stack sm" aria-labelledby="stats-title">
           <h2 id="stats-title">Statistics</h2>
+          <h3 className="subTitle">Rating over time</h3>
+          {chartMode && <ModeChips mode={chartMode} setMode={setChartMode} />}
+          <div className="chartCard">
+            <h3>{modeInfo(chartMode || 'natural').name}</h3>
+            {chartError ? (
+              <p className="emptyNote" role="alert">
+                {chartError}
+              </p>
+            ) : !chart || chart.mode !== chartMode ? (
+              <p className="emptyNote">Loading…</p>
+            ) : chart.games.length ? (
+              <RatingChart games={chart.games} modeName={modeInfo(chart.mode).name} />
+            ) : (
+              <p className="emptyNote">
+                No rated {modeInfo(chart.mode).name} games yet. Your chart starts at 1,200 with your first
+                result.
+              </p>
+            )}
+          </div>
           <dl className="statsGrid">
             <div>
               <dt>Win rate</dt>
@@ -558,25 +577,6 @@ export function ProfileScreen({
               table.
             </p>
           )}
-          <h3 className="subTitle">Rating over time</h3>
-          {chartMode && <ModeChips mode={chartMode} setMode={setChartMode} />}
-          <div className="chartCard">
-            <h3>{modeInfo(chartMode || 'natural').name}</h3>
-            {chartError ? (
-              <p className="emptyNote" role="alert">
-                {chartError}
-              </p>
-            ) : !chart || chart.mode !== chartMode ? (
-              <p className="emptyNote">Loading…</p>
-            ) : chart.games.length ? (
-              <RatingChart games={chart.games} modeName={modeInfo(chart.mode).name} />
-            ) : (
-              <p className="emptyNote">
-                No rated {modeInfo(chart.mode).name} games yet. Your chart starts at 1,200 with your first
-                result.
-              </p>
-            )}
-          </div>
           <h3 className="subTitle">Recent rating changes</h3>
           <ul className="modeRows">
             {ledger.slice(0, 8).map(entry => (
@@ -752,7 +752,8 @@ type MonthReviewData = {
 }
 /** Your first month in numbers (public.my_month_review): 26 Oct through 25 Nov 2026, all modes. */
 function MonthReview({ me }: { me: string }) {
-  const [r, setR] = useState<MonthReviewData | null>(null)
+  const [r, setR] = useState<MonthReviewData | null>(null),
+    [open, setOpen] = useState(false)
   useEffect(() => {
     let live = true
     rpc<MonthReviewData>('my_month_review')
@@ -768,63 +769,76 @@ function MonthReview({ me }: { me: string }) {
   const plural = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`
   return (
     <section className="stack sm monthReview" aria-labelledby="month-review-title">
-      <h2 id="month-review-title">Your first month</h2>
-      <p className="fieldHint">26 October to 25 November, every mode.</p>
-      <dl className="statsGrid">
-        <div>
-          <dt>Games</dt>
-          <dd>{r.games.toLocaleString()}</dd>
+      <h2 id="month-review-title">
+        <button
+          className="historyToggle"
+          aria-expanded={open}
+          aria-controls="month-review-body"
+          onClick={() => setOpen(o => !o)}
+        >
+          Your first month <ChevronDown size={18} className={open ? 'flip' : ''} aria-hidden="true" />
+        </button>
+      </h2>
+      {open && (
+        <div className="stack sm" id="month-review-body">
+          <p className="fieldHint">26 October to 25 November, every mode.</p>
+          <dl className="statsGrid">
+            <div>
+              <dt>Games</dt>
+              <dd>{r.games.toLocaleString()}</dd>
+            </div>
+            <div>
+              <dt>Times durak</dt>
+              <dd>
+                {r.losses.toLocaleString()}
+                <small> · {Math.round((100 * r.losses) / r.games)}%</small>
+              </dd>
+            </div>
+            <div>
+              <dt>Days at the table</dt>
+              <dd>{r.days}</dd>
+            </div>
+            <div>
+              <dt>Longest run without losing</dt>
+              <dd>{plural(r.longest_clean_run, 'game', 'games')}</dd>
+            </div>
+            {r.peak && (
+              <div>
+                <dt>Peak rating</dt>
+                <dd>
+                  {formatRating(r.peak.rating)}
+                  <small> · {modeInfo(r.peak.mode).name}</small>
+                </dd>
+              </div>
+            )}
+            {r.best_gain !== null && Number(r.best_gain) > 0 && (
+              <div>
+                <dt>Best single game</dt>
+                <dd className="gainDelta">{signed(Number(r.best_gain))}</dd>
+              </div>
+            )}
+            {r.favourite_mode && (
+              <div>
+                <dt>Favourite mode</dt>
+                <dd>{modeInfo(r.favourite_mode).name}</dd>
+              </div>
+            )}
+            {r.rival && (
+              <div>
+                <dt>Played most with</dt>
+                <dd>
+                  {r.rival.name}
+                  <small> · {plural(Number(r.rival.games), 'game', 'games')}</small>
+                </dd>
+              </div>
+            )}
+            <div>
+              <dt>Players met</dt>
+              <dd>{r.players_met}</dd>
+            </div>
+          </dl>
         </div>
-        <div>
-          <dt>Times durak</dt>
-          <dd>
-            {r.losses.toLocaleString()}
-            <small> · {Math.round((100 * r.losses) / r.games)}%</small>
-          </dd>
-        </div>
-        <div>
-          <dt>Days at the table</dt>
-          <dd>{r.days}</dd>
-        </div>
-        <div>
-          <dt>Longest run without losing</dt>
-          <dd>{plural(r.longest_clean_run, 'game', 'games')}</dd>
-        </div>
-        {r.peak && (
-          <div>
-            <dt>Peak rating</dt>
-            <dd>
-              {formatRating(r.peak.rating)}
-              <small> · {modeInfo(r.peak.mode).name}</small>
-            </dd>
-          </div>
-        )}
-        {r.best_gain !== null && Number(r.best_gain) > 0 && (
-          <div>
-            <dt>Best single game</dt>
-            <dd className="gainDelta">{signed(Number(r.best_gain))}</dd>
-          </div>
-        )}
-        {r.favourite_mode && (
-          <div>
-            <dt>Favourite mode</dt>
-            <dd>{modeInfo(r.favourite_mode).name}</dd>
-          </div>
-        )}
-        {r.rival && (
-          <div>
-            <dt>Played most with</dt>
-            <dd>
-              {r.rival.name}
-              <small> · {plural(Number(r.rival.games), 'game', 'games')}</small>
-            </dd>
-          </div>
-        )}
-        <div>
-          <dt>Players met</dt>
-          <dd>{r.players_met}</dd>
-        </div>
-      </dl>
+      )}
     </section>
   )
 }

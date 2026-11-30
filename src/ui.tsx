@@ -1,4 +1,4 @@
-import { Award, Cake } from 'lucide-react'
+import { Award, Cake, Trophy } from 'lucide-react'
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { BADGES, knownBadges } from './anniversary'
 import { MODES, rpc } from './lib'
@@ -352,7 +352,7 @@ export const Stars = ({ rep }: { rep?: Reputation }) =>
       {rep.stars.toFixed(1)}
     </span>
   ) : null
-const BADGE_ICON = { founder: Award, anniversary: Cake }
+const BADGE_ICON = { tournament_winner: Trophy, founder: Award, anniversary: Cake }
 /** A player's badges as small icons (beside stars), or with their names when `named`. */
 export function Badges({ rep, named }: { rep?: Reputation; named?: boolean }) {
   const ids = knownBadges(rep?.badges)

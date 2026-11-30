@@ -3819,3 +3819,11 @@ select {
   flex: none;
   width: 124px;
 }
+.pastTournaments > .linkButton {
+  align-self: flex-start;
+  gap: 4px;
+  font-size: 0.9375rem;
+}
+.monthReview h2 {
+  margin: 0;
+}
