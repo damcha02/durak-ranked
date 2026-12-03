@@ -1,8 +1,8 @@
-import { Cake, Camera, RefreshCw } from 'lucide-react'
+import { Camera, RefreshCw, Snowflake, Trophy } from 'lucide-react'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MODES, modeInfo, rpc } from '../lib'
 import type { Mode, Profile, Rating, TableRow } from '../lib'
-import { TOURNAMENT, isAnniversaryDay, tournamentPhase } from '../anniversary'
+import { dayName, featuredTournament, tournamentDaysLeft, tournamentPhase } from '../anniversary'
 import {
   Avatar,
   Button,
@@ -251,7 +251,7 @@ export function HomeScreen({
       {status && <p>{status}</p>}
     </section>
   )
-  const banner = <AnniversaryBanner openRankings={openRankings} />
+  const banner = <TournamentBanner openRankings={openRankings} />
   if (blue)
     return (
       <div className="stack home pageEntry">
@@ -606,51 +606,32 @@ export function HomeScreen({
   )
 }
 
-/** Home banner around the anniversary (Zurich dates): a teaser the day before, the app-wide
- * totals and badge on the 26th, and the tournament on both of its days. */
-function AnniversaryBanner({ openRankings }: { openRankings: () => void }) {
-  const [phase] = useState(() => tournamentPhase()),
-    [birthday] = useState(() => isAnniversaryDay())
-  const [totals, setTotals] = useState<{ games: number; players: number } | null>(null)
-  useEffect(() => {
-    if (!birthday) return
-    let live = true
-    rpc<{ games: number; players: number }>('app_totals')
-      .then(t => {
-        if (live) setTotals(t)
-      })
-      .catch(console.error) // the banner still shows without the numbers
-    return () => {
-      live = false
-    }
-  }, [birthday])
-  if (phase !== 'soon' && phase !== 'live') return null
-  const mode = modeInfo(TOURNAMENT.mode).name
+/** Home banner for a tournament (Zurich dates): a teaser in the days before, then how long is left
+ * while it runs. Hidden otherwise. */
+function TournamentBanner({ openRankings }: { openRankings: () => void }) {
+  const [t] = useState(() => featuredTournament())
+  if (!t) return null
+  const live = tournamentPhase(t) === 'live',
+    left = tournamentDaysLeft(t),
+    mode = modeInfo(t.mode).name,
+    Icon = t.id.startsWith('christmas') ? Snowflake : Trophy
   return (
-    <section className="anniversaryBanner" aria-labelledby="anniversary-title">
-      <Cake className="anniversaryIcon" size={28} aria-hidden="true" />
+    <section className="anniversaryBanner" aria-labelledby="tournament-banner-title">
+      <Icon className="anniversaryIcon" size={28} aria-hidden="true" />
       <div>
-        <h2 id="anniversary-title">
-          {phase === 'soon'
-            ? 'Tomorrow Durak Ranked turns one month'
-            : birthday
-              ? 'Durak Ranked turns one month'
-              : 'Last day of the anniversary tournament'}
+        <h2 id="tournament-banner-title">
+          {!live
+            ? `The ${t.name.toLowerCase()} starts on ${dayName(t.firstDay)}`
+            : left > 1
+              ? `${t.name}: ${left} days left`
+              : `Last day of the ${t.name.toLowerCase()}`}
         </h2>
-        {birthday && totals && (
-          <p className="anniversaryStats">
-            {totals.games.toLocaleString()} {totals.games === 1 ? 'game' : 'games'} ·{' '}
-            {totals.players.toLocaleString()} {totals.players === 1 ? 'player' : 'players'}
-          </p>
-        )}
         <p>
-          {phase === 'soon'
-            ? `Anniversary tournament on 26–27 November: every ${mode} game counts, everyone starts at ${TOURNAMENT.start}, and the leader wins a deck of cards. Play tomorrow for the One month badge.`
-            : birthday
-              ? `Play a game today for the One month badge. The anniversary tournament runs today and tomorrow: every ${mode} game counts, everyone starts at ${TOURNAMENT.start}, ${TOURNAMENT.minGames} games to be ranked, and the leader wins a deck of cards.`
-              : `Every ${mode} game today still counts. Play ${TOURNAMENT.minGames} to be ranked; the leader at midnight wins a deck of cards.`}
+          {!live
+            ? `Every ${mode} game from ${t.dates} counts, and everyone takes part. Everyone starts at ${t.start}, ${t.minGames} games to be ranked, and the leader at the end wins a deck of cards.`
+            : `Every ${mode} game counts until the end of ${dayName(t.lastDay)}. Play ${t.minGames} to be ranked; the leader at the end wins a deck of cards.`}
         </p>
-        {phase === 'live' && (
+        {live && (
           <button className="linkButton" onClick={openRankings}>
             See the standings
           </button>

@@ -3766,7 +3766,7 @@ select {
   margin-right: 4px;
 }
 
-/* Anniversary banner on Home (26 Nov 2026 only). */
+/* Tournament banner on Home (it started as the anniversary banner). */
 .anniversaryBanner {
   display: flex;
   gap: 14px;
@@ -3794,7 +3794,7 @@ select {
   font-weight: 700;
 }
 
-/* Anniversary tournament on Rankings. */
+/* Tournaments on Rankings. */
 .tournament {
   padding: 16px;
   border: 1px solid var(--brass);

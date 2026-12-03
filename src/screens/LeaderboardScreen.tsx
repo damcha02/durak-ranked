@@ -2,8 +2,8 @@ import { ChevronDown } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { modeInfo, rpc, supabase } from '../lib'
 import type { Mode, Profile, Rating } from '../lib'
-import { TOURNAMENT, tournamentPhase } from '../anniversary'
-import type { TournamentRow } from '../anniversary'
+import { TOURNAMENTS, dayName, tournamentDaysLeft, tournamentPhase } from '../anniversary'
+import type { Tournament, TournamentRow } from '../anniversary'
 import { Avatar, MIN_RANKED_GAMES, MODE_CARD, ModeChips, PlayerName, formatRating, useBlue } from '../ui'
 
 // Top three as player cards with the rank as the corner index; everyone else as ledger rows.
@@ -144,7 +144,9 @@ export function LeaderboardScreen({ me }: { me: string }) {
           {MIN_RANKED_GAMES} games in a mode.
         </p>
       </header>
-      {tournamentPhase() === 'live' && <TournamentSection me={me} />}
+      {TOURNAMENTS.filter(t => tournamentPhase(t) === 'live').map(t => (
+        <TournamentSection key={t.id} tournament={t} me={me} />
+      ))}
       <ModeChips mode={mode} setMode={setMode} />
       <section aria-label={`${modeInfo(mode).name} standings`}>
         {loading ? (
@@ -157,7 +159,7 @@ export function LeaderboardScreen({ me }: { me: string }) {
           <Standings ratings={ratings} names={names} me={me} mode={mode} />
         )}
       </section>
-      {tournamentPhase() === 'over' && <PastTournaments me={me} />}
+      <PastTournaments me={me} />
     </div>
   )
 }
@@ -165,6 +167,9 @@ export function LeaderboardScreen({ me }: { me: string }) {
 /** Finished tournaments, folded away under a small button at the bottom of Rankings. */
 function PastTournaments({ me }: { me: string }) {
   const [open, setOpen] = useState(false)
+  // Most recent first.
+  const past = TOURNAMENTS.filter(t => tournamentPhase(t) === 'over').reverse()
+  if (past.length === 0) return null
   return (
     <section className="stack sm pastTournaments">
       <button
@@ -177,23 +182,25 @@ function PastTournaments({ me }: { me: string }) {
         <ChevronDown size={18} className={open ? 'flip' : ''} aria-hidden="true" />
       </button>
       {open && (
-        <div id="past-tournaments">
-          <TournamentSection me={me} />
+        <div id="past-tournaments" className="stack sm">
+          {past.map(t => (
+            <TournamentSection key={t.id} tournament={t} me={me} />
+          ))}
         </div>
       )}
     </section>
   )
 }
 
-/** The anniversary tournament (26–27 Nov): live standings, then the final result. */
-function TournamentSection({ me }: { me: string }) {
-  const [phase] = useState(() => tournamentPhase()),
+/** One tournament: live standings while it runs, then the final result. */
+function TournamentSection({ tournament: t, me }: { tournament: Tournament; me: string }) {
+  const [phase] = useState(() => tournamentPhase(t)),
     [rows, setRows] = useState<TournamentRow[] | null>(null)
   useEffect(() => {
     if (phase !== 'live' && phase !== 'over') return
     let live = true
     const load = () =>
-      rpc<TournamentRow[]>('tournament_standings')
+      rpc<TournamentRow[]>('tournament_standings', { p_tournament: t.id })
         .then(r => {
           if (live) setRows(r || [])
         })
@@ -205,24 +212,22 @@ function TournamentSection({ me }: { me: string }) {
       live = false
       clearInterval(id)
     }
-  }, [phase])
+  }, [phase, t.id])
   if (phase === 'hidden' || phase === 'soon') return null
   const ranked = (rows || []).filter(r => r.qualified),
     waiting = (rows || []).filter(r => !r.qualified),
     names = Object.fromEntries((rows || []).map(r => [r.user_id, r.username])),
-    asRatings: Rating[] = ranked.map(r => ({ ...r, rating: Number(r.rating), mode: TOURNAMENT.mode }))
+    asRatings: Rating[] = ranked.map(r => ({ ...r, rating: Number(r.rating), mode: t.mode }))
   return (
-    <section className="tournament stack sm" aria-labelledby="tournament-title">
+    <section className="tournament stack sm" aria-labelledby={`tournament-${t.id}`}>
       <div className="tournamentHead">
-        <h2 id="tournament-title">
-          {phase === 'live' ? 'Anniversary tournament' : 'Anniversary tournament · final'}
-        </h2>
+        <h2 id={`tournament-${t.id}`}>{phase === 'live' ? t.name : `${t.name} · final`}</h2>
         <p>
-          {modeInfo(TOURNAMENT.mode).name} games on 26–27 November count, and everyone takes part. The
-          tournament has its own rating, starting at {TOURNAMENT.start}; your normal rating changes as usual.
-          Play {TOURNAMENT.minGames} games to be ranked.{' '}
+          {modeInfo(t.mode).name} games on {t.dates} count, and everyone takes part. The tournament has its
+          own rating, starting at {t.start}; your normal rating changes as usual. Play {t.minGames} games to
+          be ranked.{' '}
           {phase === 'live'
-            ? 'Whoever leads at midnight on the 27th wins a deck of cards.'
+            ? `Whoever leads at the end of ${dayName(t.lastDay)} wins a deck of cards.${daysLeftNote(t)}`
             : ranked[0]
               ? `${ranked[0].username} wins the deck of cards.`
               : 'Nobody played enough games to win.'}
@@ -231,20 +236,23 @@ function TournamentSection({ me }: { me: string }) {
       {rows === null ? (
         <p className="emptyNote">Loading…</p>
       ) : ranked.length === 0 ? (
-        <p className="emptyNote">Nobody has played {TOURNAMENT.minGames} tournament games yet.</p>
+        <p className="emptyNote">Nobody has played {t.minGames} tournament games yet.</p>
       ) : (
-        <Standings ratings={asRatings} names={names} me={me} mode={TOURNAMENT.mode} />
+        <Standings ratings={asRatings} names={names} me={me} mode={t.mode} />
       )}
       {waiting.length > 0 && (
         <p className="fieldHint">
           Not ranked yet:{' '}
           {waiting
-            .map(
-              r => `${r.username}${r.user_id === me ? ' (you)' : ''} (${TOURNAMENT.minGames - r.games} more)`,
-            )
+            .map(r => `${r.username}${r.user_id === me ? ' (you)' : ''} (${t.minGames - r.games} more)`)
             .join(', ')}
         </p>
       )}
     </section>
   )
+}
+
+const daysLeftNote = (t: Tournament) => {
+  const n = tournamentDaysLeft(t)
+  return n <= 1 ? ' Today is the last day.' : ` ${n} days left, today included.`
 }
