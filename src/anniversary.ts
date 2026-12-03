@@ -67,7 +67,7 @@ export const TOURNAMENTS: Tournament[] = [
     firstDay: '2026-12-07',
     lastDay: '2026-12-20',
     dates: '7–20 December',
-    teaserFrom: '2026-12-04',
+    teaserFrom: '2026-12-03',
   },
 ]
 export type TournamentPhase = 'soon' | 'live' | 'over' | 'hidden'
