@@ -153,7 +153,8 @@ export function LeaderboardScreen({ me }: { me: string }) {
           <p className="emptyNote">Loading…</p>
         ) : ratings.length === 0 ? (
           <p className="emptyNote">
-            Nobody has played {MIN_RANKED_GAMES} {modeInfo(mode).name} games yet. Start a table and play.
+            Nobody has played {MIN_RANKED_GAMES} {modeInfo(mode).name} games yet.{' '}
+            {mode === 'online' ? 'Ranked rooms on Durak Online will count here.' : 'Start a table and play.'}
           </p>
         ) : (
           <Standings ratings={ratings} names={names} me={me} mode={mode} />

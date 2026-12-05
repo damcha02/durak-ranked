@@ -33,7 +33,8 @@ export const APP_NAME = 'Durak Ranked'
 
 // Every game mode is a card with a corner index (abbreviation + suit). \uFE0E keeps iOS from drawing the suits as emoji.
 export const MODE_CARD: Record<Mode, { abbr: string; suit: string; red: boolean }> = {
-  natural: { abbr: 'D', suit: '\u2660\uFE0E', red: false },
+  natural: { abbr: 'P', suit: '\u2660\uFE0E', red: false },
+  online: { abbr: 'ON', suit: '\u2665\uFE0E', red: true },
   double_single: { abbr: 'DS', suit: '\u2663\uFE0E', red: false },
   single_double: { abbr: 'SD', suit: '\u2665\uFE0E', red: true },
   double_double: { abbr: 'DD', suit: '\u2666\uFE0E', red: true },

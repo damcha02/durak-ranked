@@ -3827,3 +3827,9 @@ select {
 .monthReview h2 {
   margin: 0;
 }
+
+/* Physical is the only table mode: the mode row is information, not a button */
+.modeButton:disabled {
+  opacity: 1;
+  cursor: default;
+}

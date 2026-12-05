@@ -21,6 +21,12 @@
 
 ### Database model
 
+**Modes (since migration `202612040002`):** only two modes are played.
+- **Physical** is the enum value `natural`: one deck at a real table, rated by votes. Its ratings and history are unchanged.
+- **Online** (`online`) is for ranked rooms on Durak Online. Those games will be booked by the Durak Online server; they are never started at a Durak Ranked table.
+
+`double_single`, `single_double` and `double_double` can no longer be started, because `private.mode_settings.startable` is false and `create_table` refuses them. Their past games and ratings are kept and still show in history. Setting `startable` back to true re-enables a mode. The website lists the played modes in `MODES` and the startable ones in `TABLE_MODES` (`src/lib.ts`).
+
 - `profiles`: public usernames and optional reputation bookkeeping (not a punitive signal).
 - `friend_groups` / `group_members`: multiple private groups and member-scoped read policies; group code joins. Group board filters global mode scores to group members.
 - `tables` / `table_members`: lobby, physical playing, sequential results; QR/link/room code; host transfer and automatic reassignment.
@@ -29,7 +35,7 @@
 - `round_games`: slot 1 or 2 (for parallel modes), state, server-authoritative voting deadline, winners implied by snapshot minus losers.
 - `game_votes` / `vote_totals`: ballots protected by RLS until result is final; public tallies available to the round participants.
 - `tie_responses`: acceptance of reduced shared loss, or a constrained runoff; tie response window defaults to 30 seconds.
-- `ratings` / `rating_ledger`: four independent ratings, initially 1200; transactions create deterministic per-result deltas. The ledger is readable only by the player it belongs to and the players of that game (migration `202610280001`).
+- `ratings` / `rating_ledger`: one independent rating per mode, initially 1200; transactions create deterministic per-result deltas. The ledger is readable only by the player it belongs to and the players of that game (migration `202610280001`).
 - Game history (History tab): `public.my_game_history` (20 per page, newest first in replay order) and `public.game_details` (participants only) read `round_games` and `rating_ledger`. Elo before/after is 1200 plus the player's ledger deltas summed in replay order (rounds by `started_at, id`, games by slot), so it always ends at `ratings.rating`. Both games of a parallel round are rated from the start-of-round rating; their before/after values are the running total. Void and unresolved games show a change of 0.
 - Rating over time (Profile → Statistics): `public.my_rating_history(mode)` (migration `202610290002`, read-only) lists the caller's rated games in one mode from the same `private.player_history` running balance, oldest first in replay order. The chart (`src/ratingChart.ts`, `src/RatingChart.tsx`) starts at 1200, places each game at its round's start time in the device's timezone, and marks the highest Elo (the 1200 start included; the first time it was reached). Void and unresolved games are not rated, so they are not points; the replay has already re-rated what followed them.
 - `tables.last_activity_at` / `tables.closed_at`: automatic expiry of idle tables after 2 hours, scheduled every 10 minutes with pg_cron. A round with no result is cancelled and its table closed; a table with an unresolved vote never closes. The host can stop a game, delete the table and remove players (migration 202611050001). See [TABLE_EXPIRY.md](TABLE_EXPIRY.md).

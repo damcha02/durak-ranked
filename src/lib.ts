@@ -12,9 +12,25 @@ export const authLinkError = authHash.has('error')
 export const supabase = createClient(configured ? url : 'https://example.supabase.co', key || 'placeholder', {
   auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: true },
 })
-export type Mode = 'natural' | 'double_single' | 'single_double' | 'double_double'
-export const MODES: { id: Mode; name: string; detail: string; min: number; max: number; games: number }[] = [
-  { id: 'natural', name: 'Durak', detail: '1 deck · 1 game', min: 3, max: 8, games: 1 },
+// Two modes are played now: Physical (shown name of 'natural': one deck at a real table, rated by votes)
+// and Online (ranked rooms on Durak Online). The old modes are only kept so past games still show their
+// name in history; they cannot be started anymore (private.mode_settings, migration 202612040002).
+export type Mode = 'natural' | 'online' | 'double_single' | 'single_double' | 'double_double'
+export type ModeInfo = { id: Mode; name: string; detail: string; min: number; max: number; games: number }
+export const MODES: ModeInfo[] = [
+  { id: 'natural', name: 'Physical', detail: '1 deck · at the table', min: 3, max: 8, games: 1 },
+  { id: 'online', name: 'Online', detail: 'Played on Durak Online', min: 3, max: 6, games: 1 },
+]
+// The modes offered under "Start a table". Physical creates a Durak Ranked table; Online opens Durak Online,
+// where the ranked room is created (the database never starts 'online' tables itself).
+export const TABLE_MODES: ModeInfo[] = MODES
+export const DURAK_ONLINE_URL = (import.meta.env.VITE_DURAK_ONLINE_URL || 'https://durakonline.ch').replace(
+  /\/+$/,
+  '',
+)
+// Durak Online opens with the sign-in and a ranked room prepared
+export const durakOnlineRankedUrl = () => `${DURAK_ONLINE_URL}/?ranked=1`
+const LEGACY_MODES: ModeInfo[] = [
   {
     id: 'double_single',
     name: 'Double Single',
@@ -40,7 +56,8 @@ export const MODES: { id: Mode; name: string; detail: string; min: number; max: 
     games: 2,
   },
 ]
-export const modeInfo = (m: Mode) => MODES.find(x => x.id === m) || MODES[0]
+export const modeInfo = (m: Mode) =>
+  MODES.find(x => x.id === m) || LEGACY_MODES.find(x => x.id === m) || MODES[0]
 export const date = (s: string) =>
   new Date(s).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
 export type Profile = { id: string; username: string; honesty_credit: number; created_at: string }

@@ -1,6 +1,6 @@
 import { Camera, RefreshCw, Snowflake, Trophy } from 'lucide-react'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { MODES, modeInfo, rpc } from '../lib'
+import { MODES, TABLE_MODES, durakOnlineRankedUrl, modeInfo, rpc } from '../lib'
 import type { Mode, Profile, Rating, TableRow } from '../lib'
 import { dayName, featuredTournament, tournamentDaysLeft, tournamentPhase } from '../anniversary'
 import {
@@ -19,6 +19,9 @@ import {
   useBlue,
 } from '../ui'
 import type { Action, TableStatus } from '../ui'
+
+const ONLINE_HINT =
+  'Opens Durak Online. Sign in there with your Durak Ranked account and create a ranked room.'
 
 // The scanner and its QR decoder (jsQR) load only when someone opens it, not with the app.
 const QrScanner = lazy(() => import('../QrScanner').then(m => ({ default: m.QrScanner })))
@@ -86,11 +89,17 @@ export function HomeScreen({
       document.removeEventListener('visibilitychange', refresh)
     }
   }, [load])
-  const create = () =>
+  const create = () => {
+    if (mode === 'online') {
+      // online games are played on Durak Online; its ranked rooms count for the Online rating
+      window.location.assign(durakOnlineRankedUrl())
+      return
+    }
     void action(async () => {
       const id = await rpc<string>('create_table', { p_mode: mode, p_group: null })
       openTable(id)
     })
+  }
   const joinRoom = () =>
     void action(async () => {
       if (!join.trim()) throw new Error('Enter a table code')
@@ -116,8 +125,10 @@ export function HomeScreen({
     next = hand > 1 ? sorted[(idx + 1) % hand] : undefined
   const picked = modeInfo(mode),
     played = ratings.some(r => r.games > 0)
-  // New players see all four mode cards; everyone else gets the compact picker behind "Change".
-  const showModes = expanded || (loaded && hand === 0)
+  // With several table modes, new players see all mode cards and everyone else gets the compact picker
+  // behind "Change". With one table mode (Physical only, since Dec 2026) there is nothing to pick.
+  const choosable = TABLE_MODES.length > 1,
+    showModes = choosable && (expanded || (loaded && hand === 0))
   const modeGrid = useRef<HTMLDivElement>(null),
     changeButton = useRef<HTMLButtonElement>(null),
     returnFocus = useRef(false)
@@ -325,8 +336,9 @@ export function HomeScreen({
           <h2 id="create-title">Start a table</h2>
           <button
             className="modeButton"
-            aria-haspopup="dialog"
-            aria-label={`Game mode: ${picked.name}. Change`}
+            aria-haspopup={choosable ? 'dialog' : undefined}
+            aria-label={choosable ? `Game mode: ${picked.name}. Change` : `Game mode: ${picked.name}`}
+            disabled={!choosable}
             onClick={() => setModeSheet(true)}
           >
             <span className="modeButtonMain">
@@ -341,13 +353,16 @@ export function HomeScreen({
                 </small>
               </span>
             </span>
-            <span className="modeButtonAction" aria-hidden="true">
-              Change
-            </span>
+            {choosable && (
+              <span className="modeButtonAction" aria-hidden="true">
+                Change
+              </span>
+            )}
           </button>
           <Button onClick={create} disabled={busy} className="wide">
-            Create table
+            {mode === 'online' ? 'Create table on Durak Online' : 'Create table'}
           </Button>
+          {mode === 'online' && <p className="fieldHint">{ONLINE_HINT}</p>}
         </section>
         {joinSection}
         <section aria-labelledby="ratings-title">
@@ -380,7 +395,7 @@ export function HomeScreen({
         </section>
         <Sheet open={modeSheet} title="Game mode" onClose={() => setModeSheet(false)}>
           <div className="sheetOptions" role="group" aria-label="Game mode">
-            {MODES.map(m => (
+            {TABLE_MODES.map(m => (
               <button
                 key={m.id}
                 aria-pressed={mode === m.id}
@@ -498,7 +513,7 @@ export function HomeScreen({
             <div className={`startPanel ${showModes ? 'open' : ''}`}>
               {showModes ? (
                 <div className="modeGrid" role="group" aria-label="Game mode" ref={modeGrid}>
-                  {MODES.map(m => (
+                  {TABLE_MODES.map(m => (
                     <button
                       key={m.id}
                       aria-pressed={mode === m.id}
@@ -537,19 +552,22 @@ export function HomeScreen({
                       </span>
                     </small>
                   </div>
-                  <button
-                    ref={changeButton}
-                    className="linkButton"
-                    aria-label={`Change game mode, currently ${picked.name}`}
-                    onClick={() => setExpanded(true)}
-                  >
-                    Change
-                  </button>
+                  {choosable && (
+                    <button
+                      ref={changeButton}
+                      className="linkButton"
+                      aria-label={`Change game mode, currently ${picked.name}`}
+                      onClick={() => setExpanded(true)}
+                    >
+                      Change
+                    </button>
+                  )}
                 </div>
               )}
               <Button onClick={create} disabled={busy} className="wide">
                 Create {picked.name} table
               </Button>
+              {mode === 'online' && <p className="fieldHint">{ONLINE_HINT}</p>}
             </div>
           </section>
           {joinSection}

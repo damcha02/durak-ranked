@@ -29,6 +29,7 @@ async function productionToday(){
  await db.applyMigration(V2_MIGRATION)
  await db.runPsqlScript('activate.sql',{commit:true})
  for(const f of migrationFiles())if(f>V2_MIGRATION&&f!==STREAK_MIGRATION)await db.applyMigration(f)
+ await db.enableAllTableModes()
  return db
 }
 const players=async(db:Db)=>(await db.rows<{id:string}>(`select id from public.profiles order by username`)).map(r=>r.id)
@@ -60,6 +61,7 @@ describe('migration order',()=>{
   const inOrder=await Db.create()
   const productionOrder=await Db.create({before:STREAK_MIGRATION})
   for(const f of migrationFiles())if(f>STREAK_MIGRATION)await productionOrder.applyMigration(f)
+  await productionOrder.enableAllTableModes()
   await productionOrder.applyMigration(STREAK_MIGRATION)
   expect(await catalog(productionOrder)).toEqual(await catalog(inOrder))
  },T)

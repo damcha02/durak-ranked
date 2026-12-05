@@ -79,7 +79,7 @@ describe('home_state',()=>{
   let h=await homeState(db,a,new Date(Date.now()-3*86400000))
   expect(h.tables.map(t=>t.id)).toEqual([newer,older])
   expect(h.seated.filter(s=>s.table_id===older).map(s=>s.name)).toEqual(['alice','bob','carol'])
-  expect(h.ratings.map(r=>r.mode).sort()).toEqual(['double_double','double_single','natural','single_double']) // one row per mode from sign-up
+  expect(h.ratings.map(r=>r.mode).sort()).toEqual(['double_double','double_single','natural','online','single_double']) // one row per mode from sign-up
   await db.pg.query(`update public.tables set closed_at=now()-interval '4 days' where id=$1`,[older])
   h=await homeState(db,a,new Date(Date.now()-3*86400000))
   expect(h.tables.map(t=>t.id)).toEqual([newer])
