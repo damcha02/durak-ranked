@@ -1090,6 +1090,20 @@ select {
   color: var(--ink-soft);
   font-size: 0.875rem;
 }
+/* Home: the Durak (Total) card first and larger, Physical and Online smaller beside it */
+.homeRates {
+  grid-template-columns: 1.3fr 1fr 1fr;
+  align-items: end;
+}
+.rateItem.sub .rateName {
+  font-size: 0.8125rem;
+}
+.rateItem.sub .rateValue {
+  font-size: 1rem;
+}
+.rateItem.sub .rateCard small {
+  font-size: 0.75rem;
+}
 .startsAt {
   display: flex;
   align-items: center;
@@ -2200,6 +2214,19 @@ select {
   .rateCard small {
     grid-area: games;
   }
+  .homeRates {
+    grid-template-columns: 1.3fr 1fr 1fr;
+    align-items: stretch;
+  }
+  .rateItem.sub {
+    padding: 10px 14px;
+  }
+  .rateItem.sub .rateName {
+    font-size: 0.875rem;
+  }
+  .rateItem.sub .rateValue {
+    font-size: 1.125rem;
+  }
 }
 @media (min-width: 600px) {
   .seatGrid,
@@ -2696,6 +2723,24 @@ select {
 }
 [data-theme='blue'] .rowValue.quiet {
   color: var(--ink-soft);
+}
+/* Home: Physical and Online under the Durak rating, indented and smaller */
+[data-theme='blue'] .rateRow.sub {
+  min-height: 44px;
+  padding-left: 22px;
+}
+[data-theme='blue'] .rateRow.sub .rowSuit {
+  font-size: 14px;
+}
+[data-theme='blue'] .rateRow.sub .rowText b {
+  font-size: 0.9375rem;
+}
+[data-theme='blue'] .rateRow.sub .rowText small {
+  font-size: 0.8125rem;
+}
+[data-theme='blue'] .rateRow.sub .rowValue {
+  font-size: 1.0625rem;
+  font-weight: 600;
 }
 [data-theme='blue'] .scrim {
   position: fixed;

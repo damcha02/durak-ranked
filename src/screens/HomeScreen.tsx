@@ -1,7 +1,7 @@
 import { Camera, RefreshCw, Snowflake, Trophy } from 'lucide-react'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { RATING_MODES, TABLE_MODES, durakOnlineRankedUrl, modeGames, modeInfo, rpc } from '../lib'
-import type { Mode, Profile, Rating, TableRow } from '../lib'
+import type { Mode, ModeInfo, Profile, Rating, TableRow } from '../lib'
 import { dayName, featuredTournament, tournamentDaysLeft, tournamentPhase } from '../anniversary'
 import {
   Avatar,
@@ -35,6 +35,9 @@ const greeting = () => {
   const h = new Date().getHours()
   return h >= 5 && h < 12 ? 'Good morning' : h >= 12 && h < 18 ? 'Good afternoon' : 'Good evening'
 }
+
+// Home shows the Total as the main "Durak" rating; Physical and Online sit under it, smaller.
+const homeRatingName = (m: ModeInfo) => (m.id === 'total' ? 'Durak' : m.name)
 
 export function HomeScreen({
   me,
@@ -377,12 +380,12 @@ export function HomeScreen({
               const r = ratings.find(r => r.mode === m.id),
                 games = r?.games || 0
               return (
-                <li key={m.id} className="rateRow">
+                <li key={m.id} className={`rateRow ${m.id === 'total' ? '' : 'sub'}`}>
                   <span className={`rowSuit ${MODE_CARD[m.id].red ? 'red' : ''}`} aria-hidden="true">
                     {MODE_CARD[m.id].suit}
                   </span>
                   <span className="rowText">
-                    <b>{m.name}</b>
+                    <b>{homeRatingName(m)}</b>
                     <small>{games ? `${games} ${games === 1 ? 'game' : 'games'}` : 'No games yet'}</small>
                   </span>
                   <strong className={`rowValue ${games ? '' : 'quiet'}`}>
@@ -581,20 +584,20 @@ export function HomeScreen({
               See rankings
             </button>
           </div>
-          <ul className="rateList">
+          <ul className="rateList homeRates">
             {RATING_MODES.map(m => {
               const r = ratings.find(r => r.mode === m.id),
                 games = r?.games || 0
               return (
                 <li
                   key={m.id}
-                  className={`rateItem ${games ? '' : 'unplayed'} ${MODE_CARD[m.id].red ? 'red' : ''}`}
+                  className={`rateItem ${m.id === 'total' ? '' : 'sub'} ${games ? '' : 'unplayed'} ${MODE_CARD[m.id].red ? 'red' : ''}`}
                 >
                   <span className="rateName">
                     <span className="rateNameSuit" aria-hidden="true">
                       {MODE_CARD[m.id].suit}
                     </span>
-                    {m.name}
+                    {homeRatingName(m)}
                   </span>
                   <span className="rateCard">
                     <span className="rateSuit" aria-hidden="true">
