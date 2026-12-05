@@ -4,13 +4,21 @@ import {PGlite} from '@electric-sql/pglite'
 import {readdirSync,readFileSync} from 'node:fs'
 import {join} from 'node:path'
 
-export type Mode='natural'|'double_single'|'single_double'|'double_double'|'online'
+export type Mode='natural'|'double_single'|'single_double'|'double_double'|'online'|'total'
 // the four table modes the rating logic was built for (online games are booked by Durak Online, not played at tables)
 export const MODES:Mode[]=['natural','double_single','single_double','double_double']
 const MIGRATIONS=join(import.meta.dirname,'../../supabase/migrations')
 export const V2_MIGRATION='202610260001_elo_v2.sql'
 export const SNAPSHOT_MIGRATION='202610270001_round_rating_snapshot.sql'
 export const STREAK_MIGRATION='202610290001_loss_streak_penalty.sql'
+/** The first later migration that needs the streak migration's columns (Total rating). In production the
+ * streak migration was applied after 202610290002; tests that rebuild that order apply every later migration
+ * before it, up to this one, and the rest after it. */
+export const AFTER_STREAK_MIGRATION='202612050003_total_rating.sql'
+/** Later migrations that tests apply before the out-of-order streak migration. */
+export const beforeStreak=(f:string)=>f>V2_MIGRATION&&f!==STREAK_MIGRATION&&f<AFTER_STREAK_MIGRATION
+/** Applies the migrations that only work once the streak migration is there. */
+export async function applyAfterStreak(db:Db){for(const f of migrationFiles())if(f>=AFTER_STREAK_MIGRATION)await db.applyMigration(f)}
 
 // Minimal stand-ins for what Supabase provides: roles, auth.users, auth.uid(), auth.role().
 export const SUPABASE_STUB=`

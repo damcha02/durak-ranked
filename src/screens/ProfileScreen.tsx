@@ -1,6 +1,6 @@
 import { ChevronDown, LogOut } from 'lucide-react'
 import { useContext, useEffect, useState } from 'react'
-import { MODES, date, errorMessage, modeInfo, rpc, supabase } from '../lib'
+import { RATING_MODES, date, errorMessage, modeInfo, perModeRatings, rpc, supabase } from '../lib'
 import type { Mode, Profile, Rating } from '../lib'
 import { streakLabel, streakPenaltyNext } from '../lossStreak'
 import type { RatedGame } from '../ratingChart'
@@ -106,26 +106,17 @@ export function ProfileScreen({
       setLedger((ll || []) as { game_id: string; delta: number; recorded_at: string; mode: Mode }[])
     })()
   }, [me])
-  const total = ratings.reduce((s, r) => s + r.games, 0),
-    losses = ratings.reduce((s, r) => s + r.losses, 0),
+  const played = perModeRatings(ratings),
+    total = played.reduce((s, r) => s + r.games, 0),
+    losses = played.reduce((s, r) => s + r.losses, 0),
     wins = Math.max(0, total - losses),
     who = profile?.username || ''
-  // Rating over time, one mode at a time (the most played one first), from the server's replay-ordered history.
+  // Rating over time, one rating at a time (the Total first), from the server's replay-ordered history.
   const [chartMode, setChartMode] = useState<Mode | null>(null),
     [chart, setChart] = useState<{ mode: Mode; games: RatedGame[] } | null>(null),
     [chartError, setChartError] = useState('')
   useEffect(() => {
-    if (!chartMode && ratings.length)
-      setChartMode(
-        MODES.reduce(
-          (best, m) =>
-            (ratings.find(r => r.mode === m.id)?.games || 0) >
-            (ratings.find(r => r.mode === best)?.games || 0)
-              ? m.id
-              : best,
-          'natural' as Mode,
-        ),
-      )
+    if (!chartMode && ratings.length) setChartMode('total')
   }, [ratings, chartMode])
   useEffect(() => {
     if (!chartMode) return
@@ -300,7 +291,7 @@ export function ProfileScreen({
           Your ratings
         </h2>
         <ul className="modeRows">
-          {MODES.map(m => {
+          {RATING_MODES.map(m => {
             const r = ratings.find(r => r.mode === m.id)
             return (
               <li key={m.id} className="modeRow">
@@ -417,7 +408,7 @@ export function ProfileScreen({
             </div>
             <div>
               <dt>Modes played</dt>
-              <dd>{ratings.filter(r => r.games > 0).length}</dd>
+              <dd>{played.filter(r => r.games > 0).length}</dd>
             </div>
             <div>
               <dt>Games with a result</dt>

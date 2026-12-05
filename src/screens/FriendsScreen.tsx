@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { MODES, errorMessage, modeInfo, rpc, supabase } from '../lib'
+import { errorMessage, modeInfo, perModeRatings, rpc, supabase } from '../lib'
 import type { HistoryGame, Mode, Rating } from '../lib'
 import type { RatedGame } from '../ratingChart'
 import { RatingChart } from '../RatingChart'
@@ -42,15 +42,7 @@ export function FriendStats({ id, name, me }: { id: string; name: string; me: st
         }
         const rs = (data || []) as Rating[]
         setRatings(rs)
-        setMode(
-          MODES.reduce(
-            (best, m) =>
-              (rs.find(r => r.mode === m.id)?.games || 0) > (rs.find(r => r.mode === best)?.games || 0)
-                ? m.id
-                : best,
-            'natural' as Mode,
-          ),
-        )
+        setMode('total')
       })
     return () => {
       live = false
@@ -86,8 +78,8 @@ export function FriendStats({ id, name, me }: { id: string; name: string; me: st
   }, [id, mode])
   const r = mode ? ratings?.find(x => x.mode === mode) : undefined,
     info = modeInfo(mode || 'natural'),
-    total = (ratings || []).reduce((t, x) => t + x.games, 0),
-    lost = (ratings || []).reduce((t, x) => t + x.losses, 0)
+    total = perModeRatings(ratings || []).reduce((t, x) => t + x.games, 0),
+    lost = perModeRatings(ratings || []).reduce((t, x) => t + x.losses, 0)
   const pct = (games: number, losses: number) => `${Math.round((100 * Math.max(0, games - losses)) / games)}%`
   return (
     <div className="stack sm">
@@ -181,7 +173,7 @@ export function FriendsScreen({ me, action, busy }: { me: string; action: Action
   const [rows, setRows] = useState<Row[]>([]),
     [names, setNames] = useState<Record<string, string>>({}),
     [name, setName] = useState(''),
-    [mode, setMode] = useState<Mode>('natural'),
+    [mode, setMode] = useState<Mode>('total'),
     [ranked, setRanked] = useState<Rating[]>([])
   const load = useCallback(async () => {
     const { data } = await supabase.from('friendships').select('*')

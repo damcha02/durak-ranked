@@ -1,7 +1,7 @@
 // scripts/loss-streak/activate.sql and restore.sql against the real migrations (PGlite), on a copy shaped
 // like production: history rated under V1, then Elo V2 activated by its own script, then every later migration.
 import {describe,it,expect} from 'vitest'
-import {Db,V2_MIGRATION,STREAK_MIGRATION,migrationFiles} from './sql/db'
+import {Db,V2_MIGRATION,STREAK_MIGRATION,migrationFiles,beforeStreak,applyAfterStreak} from './sql/db'
 import {productionLike,rpcTable,rpcRound} from './sql/flows'
 
 const T=120_000
@@ -11,8 +11,8 @@ async function production({streakMigration=true}={}){
  const db=await productionLike()
  await db.applyMigration(V2_MIGRATION)
  await db.runPsqlScript('activate.sql',{commit:true}) // Elo V2, as on 2026-10-26
- for(const f of migrationFiles())if(f>V2_MIGRATION&&f!==STREAK_MIGRATION)await db.applyMigration(f)
- if(streakMigration)await db.applyMigration(STREAK_MIGRATION)
+ for(const f of migrationFiles())if(beforeStreak(f))await db.applyMigration(f)
+ if(streakMigration){await db.applyMigration(STREAK_MIGRATION);await applyAfterStreak(db)}
  return db
 }
 const config=(db:Db)=>db.one<{streak_rule:string;streak_from:Date|null;formula:string}>(`select streak_rule,streak_from,formula from private.rating_config`)

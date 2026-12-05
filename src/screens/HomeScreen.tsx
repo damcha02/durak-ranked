@@ -1,6 +1,6 @@
 import { Camera, RefreshCw, Snowflake, Trophy } from 'lucide-react'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { MODES, TABLE_MODES, durakOnlineRankedUrl, modeInfo, rpc } from '../lib'
+import { RATING_MODES, TABLE_MODES, durakOnlineRankedUrl, modeGames, modeInfo, rpc } from '../lib'
 import type { Mode, Profile, Rating, TableRow } from '../lib'
 import { dayName, featuredTournament, tournamentDaysLeft, tournamentPhase } from '../anniversary'
 import {
@@ -373,7 +373,7 @@ export function HomeScreen({
             </button>
           </div>
           <ul className="rowList">
-            {MODES.map(m => {
+            {RATING_MODES.map(m => {
               const r = ratings.find(r => r.mode === m.id),
                 games = r?.games || 0
               return (
@@ -582,7 +582,7 @@ export function HomeScreen({
             </button>
           </div>
           <ul className="rateList">
-            {MODES.map(m => {
+            {RATING_MODES.map(m => {
               const r = ratings.find(r => r.mode === m.id),
                 games = r?.games || 0
               return (
@@ -631,7 +631,7 @@ function TournamentBanner({ openRankings }: { openRankings: () => void }) {
   if (!t) return null
   const live = tournamentPhase(t) === 'live',
     left = tournamentDaysLeft(t),
-    mode = modeInfo(t.mode).name,
+    mode = modeGames(t.mode),
     Icon = t.id.startsWith('christmas') ? Snowflake : Trophy
   return (
     <section className="anniversaryBanner" aria-labelledby="tournament-banner-title">

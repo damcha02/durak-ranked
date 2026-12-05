@@ -28,7 +28,7 @@ describe('anniversary dates (Zurich)', () => {
     expect(tournamentPhase(anniversary, new Date('2026-12-30T12:00:00Z'))).toBe('over')
   })
   it('runs the Christmas tournament on 7–20 Dec with 10 games to rank, teased from the 3rd', () => {
-    expect(christmas).toMatchObject({ id: 'christmas-2026', minGames: 10, start: 400, mode: 'natural' })
+    expect(christmas).toMatchObject({ id: 'christmas-2026', minGames: 10, start: 400, mode: 'total' })
     expect(tournamentPhase(christmas, new Date('2026-12-02T22:59:00Z'))).toBe('hidden')
     expect(tournamentPhase(christmas, new Date('2026-12-02T23:00:00Z'))).toBe('soon')
     expect(tournamentPhase(christmas, new Date('2026-12-06T22:59:00Z'))).toBe('soon')

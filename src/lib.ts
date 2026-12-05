@@ -15,7 +15,7 @@ export const supabase = createClient(configured ? url : 'https://example.supabas
 // Two modes are played now: Physical (shown name of 'natural': one deck at a real table, rated by votes)
 // and Online (ranked rooms on Durak Online). The old modes are only kept so past games still show their
 // name in history; they cannot be started anymore (private.mode_settings, migration 202612040002).
-export type Mode = 'natural' | 'online' | 'double_single' | 'single_double' | 'double_double'
+export type Mode = 'natural' | 'online' | 'total' | 'double_single' | 'single_double' | 'double_double'
 export type ModeInfo = { id: Mode; name: string; detail: string; min: number; max: number; games: number }
 export const MODES: ModeInfo[] = [
   { id: 'natural', name: 'Physical', detail: '1 deck · at the table', min: 3, max: 8, games: 1 },
@@ -24,6 +24,21 @@ export const MODES: ModeInfo[] = [
 // The modes offered under "Start a table". Physical creates a Durak Ranked table; Online opens Durak Online,
 // where the ranked room is created (the database never starts 'online' tables itself).
 export const TABLE_MODES: ModeInfo[] = MODES
+// Total: one rating over Physical and Online games together (migration 202612050003). It is a rating
+// only: no table is ever started in it. Rankings, charts and rating lists show it first.
+export const TOTAL_MODE: ModeInfo = {
+  id: 'total',
+  name: 'Total',
+  detail: 'Physical and Online together',
+  min: 3,
+  max: 8,
+  games: 1,
+}
+export const RATING_MODES: ModeInfo[] = [TOTAL_MODE, ...MODES]
+/** The rating rows of the played modes, without the Total (which counts the same games again). */
+export const perModeRatings = <R extends { mode: Mode }>(rs: R[]) => rs.filter(r => r.mode !== 'total')
+/** Which games count for a rating, in words: "Physical and Online" for the Total. */
+export const modeGames = (m: Mode) => (m === 'total' ? 'Physical and Online' : modeInfo(m).name)
 export const DURAK_ONLINE_URL = (import.meta.env.VITE_DURAK_ONLINE_URL || 'https://durakonline.ch').replace(
   /\/+$/,
   '',
@@ -57,7 +72,7 @@ const LEGACY_MODES: ModeInfo[] = [
   },
 ]
 export const modeInfo = (m: Mode) =>
-  MODES.find(x => x.id === m) || LEGACY_MODES.find(x => x.id === m) || MODES[0]
+  RATING_MODES.find(x => x.id === m) || LEGACY_MODES.find(x => x.id === m) || MODES[0]
 export const date = (s: string) =>
   new Date(s).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
 export type Profile = { id: string; username: string; honesty_credit: number; created_at: string }

@@ -23,7 +23,19 @@
 
 **Modes (since migration `202612040002`):** only two modes are played.
 - **Physical** is the enum value `natural`: one deck at a real table, rated by votes. Its ratings and history are unchanged.
-- **Online** (`online`) is for ranked rooms on Durak Online. Those games will be booked by the Durak Online server; they are never started at a Durak Ranked table.
+- **Online** (`online`) is for ranked rooms on Durak Online. They are never started at a Durak Ranked table. The Durak Online server books every finished ranked game with `public.record_online_game` (migration `202612050001`):
+  - the call carries a shared secret, and only its SHA-256 is kept in `private.online_config`;
+  - the game is stored as a closed table with one round and one confirmed game (the Durak is the loser), then `private.rebuild_mode('online')` books the Elo;
+  - history, rating chart and leaderboard therefore need no special case;
+  - a game reference (`private.online_games`) makes retries safe;
+  - online games can't be reversed by a vote (trigger `reversal_cases_guard`).
+
+  Setup is described in Durak Online's `deploy/ACCOUNTS.md`.
+- **Total** (`total`, migration `202612050003`) is a rating only, never a table mode. It is a third Elo V2 replay over Physical and Online games together, in the order they were played, next to the separate Physical and Online ratings.
+  - `private.rated_in(table_mode, rating)` says which games count for which rating.
+  - Its changes are kept in `public.total_ledger`, because `rating_ledger` holds one row per game and player.
+  - `private.rebuild_mode` rebuilds the Total after every Physical or Online rebuild.
+  - The rating charts and tournaments understand `total`; the Christmas tournament is played for it.
 
 `double_single`, `single_double` and `double_double` can no longer be started, because `private.mode_settings.startable` is false and `create_table` refuses them. Their past games and ratings are kept and still show in history. Setting `startable` back to true re-enables a mode. The website lists the played modes in `MODES` and the startable ones in `TABLE_MODES` (`src/lib.ts`).
 

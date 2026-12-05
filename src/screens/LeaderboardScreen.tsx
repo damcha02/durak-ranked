@@ -1,6 +1,6 @@
 import { ChevronDown } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { modeInfo, rpc, supabase } from '../lib'
+import { modeGames, modeInfo, rpc, supabase } from '../lib'
 import type { Mode, Profile, Rating } from '../lib'
 import { TOURNAMENTS, dayName, tournamentDaysLeft, tournamentPhase } from '../anniversary'
 import type { Tournament, TournamentRow } from '../anniversary'
@@ -98,7 +98,7 @@ export function Standings({
 }
 
 export function LeaderboardScreen({ me }: { me: string }) {
-  const [mode, setMode] = useState<Mode>('natural'),
+  const [mode, setMode] = useState<Mode>('total'),
     [ratings, setRatings] = useState<Rating[]>([]),
     [users, setUsers] = useState<Record<string, Profile>>({}),
     [loading, setLoading] = useState(true)
@@ -224,9 +224,9 @@ function TournamentSection({ tournament: t, me }: { tournament: Tournament; me: 
       <div className="tournamentHead">
         <h2 id={`tournament-${t.id}`}>{phase === 'live' ? t.name : `${t.name} · final`}</h2>
         <p>
-          {modeInfo(t.mode).name} games on {t.dates} count, and everyone takes part. The tournament has its
-          own rating, starting at {t.start}; your normal rating changes as usual. Play {t.minGames} games to
-          be ranked.{' '}
+          {modeGames(t.mode)} games on {t.dates} count, and everyone takes part. The tournament has its own
+          rating, starting at {t.start}; your normal rating changes as usual. Play {t.minGames} games to be
+          ranked.{' '}
           {phase === 'live'
             ? `Whoever leads at the end of ${dayName(t.lastDay)} wins a deck of cards.${daysLeftNote(t)}`
             : ranked[0]

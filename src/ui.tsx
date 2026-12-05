@@ -1,7 +1,7 @@
 import { Award, Cake, Trophy } from 'lucide-react'
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { BADGES, knownBadges } from './anniversary'
-import { MODES, rpc } from './lib'
+import { RATING_MODES, rpc } from './lib'
 import type { Mode, TableRow } from './lib'
 import { formatChance } from './lossChance'
 import type { Chance } from './lossChance'
@@ -35,6 +35,7 @@ export const APP_NAME = 'Durak Ranked'
 export const MODE_CARD: Record<Mode, { abbr: string; suit: string; red: boolean }> = {
   natural: { abbr: 'P', suit: '\u2660\uFE0E', red: false },
   online: { abbr: 'ON', suit: '\u2665\uFE0E', red: true },
+  total: { abbr: 'T', suit: '\u2666\uFE0E', red: true },
   double_single: { abbr: 'DS', suit: '\u2663\uFE0E', red: false },
   single_double: { abbr: 'SD', suit: '\u2665\uFE0E', red: true },
   double_double: { abbr: 'DD', suit: '\u2666\uFE0E', red: true },
@@ -293,11 +294,11 @@ export function NavTabs({
   )
 }
 
-// Game-mode switch shared by Rankings and Groups: one chip per mode, with its suit.
+// Rating switch shared by Rankings, Groups and the charts: Total, Physical, Online, each with its suit.
 export function ModeChips({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void }) {
   return (
     <div className="modeChips" role="group" aria-label="Game mode">
-      {MODES.map(m => (
+      {RATING_MODES.map(m => (
         <button
           key={m.id}
           aria-pressed={mode === m.id}

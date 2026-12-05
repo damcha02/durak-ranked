@@ -36,7 +36,7 @@ export const knownBadges = (ids: string[] | undefined) =>
 export type Tournament = {
   id: string
   name: string
-  mode: 'natural'
+  mode: 'natural' | 'total'
   start: number
   minGames: number
   firstDay: string
@@ -61,7 +61,8 @@ export const TOURNAMENTS: Tournament[] = [
   {
     id: 'christmas-2026',
     name: 'Christmas tournament',
-    mode: 'natural',
+    // Physical and Online games together (private.tournaments, migration 202612050003)
+    mode: 'total',
     start: 400,
     minGames: 10,
     firstDay: '2026-12-07',

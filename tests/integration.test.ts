@@ -1,7 +1,7 @@
 // The released features together, in the order production receives them: the rating-history migration
 // (202610290002) is live before the earlier-numbered losing-streak migration (202610290001) is applied.
 import {describe,it,expect} from 'vitest'
-import {Db,V2_MIGRATION,STREAK_MIGRATION,migrationFiles,type Mode} from './sql/db'
+import {Db,V2_MIGRATION,STREAK_MIGRATION,migrationFiles,type Mode,beforeStreak,applyAfterStreak} from './sql/db'
 import {productionLike,rpcTable,rpcRound,rpcTiedRound,rpcCorrection} from './sql/flows'
 import {buildSeries,peakIndex} from '../src/ratingChart'
 import type {RatedGame} from '../src/ratingChart'
@@ -28,7 +28,7 @@ async function productionToday(){
  const db=await productionLike()
  await db.applyMigration(V2_MIGRATION)
  await db.runPsqlScript('activate.sql',{commit:true})
- for(const f of migrationFiles())if(f>V2_MIGRATION&&f!==STREAK_MIGRATION)await db.applyMigration(f)
+ for(const f of migrationFiles())if(beforeStreak(f))await db.applyMigration(f)
  await db.enableAllTableModes()
  return db
 }
@@ -60,9 +60,10 @@ describe('migration order',()=>{
  it('gives the same database whether 202610290001 comes before or after 202610290002',async()=>{
   const inOrder=await Db.create()
   const productionOrder=await Db.create({before:STREAK_MIGRATION})
-  for(const f of migrationFiles())if(f>STREAK_MIGRATION)await productionOrder.applyMigration(f)
-  await productionOrder.enableAllTableModes()
+  for(const f of migrationFiles())if(f>STREAK_MIGRATION&&beforeStreak(f))await productionOrder.applyMigration(f)
   await productionOrder.applyMigration(STREAK_MIGRATION)
+  await applyAfterStreak(productionOrder)
+  await productionOrder.enableAllTableModes()
   expect(await catalog(productionOrder)).toEqual(await catalog(inOrder))
  },T)
 
@@ -91,7 +92,7 @@ describe('migration order',()=>{
 
 describe('released features together',()=>{
  it('keeps chart, History and ledger consistent through streak penalties and corrections, all zero-sum',async()=>{
-  const db=await productionToday();await db.applyMigration(STREAK_MIGRATION)
+  const db=await productionToday();await db.applyMigration(STREAK_MIGRATION);await applyAfterStreak(db)
   await db.runPsqlScript('loss-streak/activate.sql',{commit:true})
   const [a,b,c,d,e,f]=await db.users('xena','yuri','zoe','walt','vera','uma'),three=[a,b,c],six=[a,b,c,d,e,f]
   const t1=await rpcTable(db,'natural',three),t2=await rpcTable(db,'natural',[a,d,e])

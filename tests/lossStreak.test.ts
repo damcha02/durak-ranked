@@ -2,7 +2,7 @@
 // cross-checked with the TypeScript reference in src/rating.ts.
 import {describe,it,expect} from 'vitest'
 import {createHash} from 'node:crypto'
-import {Db,MODES,V2_MIGRATION,STREAK_MIGRATION,migrationFiles,type Mode} from './sql/db'
+import {Db,MODES,V2_MIGRATION,STREAK_MIGRATION,migrationFiles,type Mode,beforeStreak} from './sql/db'
 import {rpcTable,rpcRound,rpcTiedRound,rpcCorrection,productionLike} from './sql/flows'
 import {ratingDeltas,streakDeltas} from '../src/rating'
 
@@ -345,7 +345,7 @@ describe('activation point and migration safety',()=>{
  it('applying the migration and replaying with the rule off changes nothing',async()=>{
   const db=await productionLike()
   // In production's order: everything else (the later-numbered rating history included) first.
-  for(const f of migrationFiles())if(f>=V2_MIGRATION&&f!==STREAK_MIGRATION)await db.applyMigration(f)
+  for(const f of migrationFiles())if(f===V2_MIGRATION||beforeStreak(f))await db.applyMigration(f)
   await db.setFormula('v2');await db.rebuildAll()
   const shape=async()=>({ratings:await db.rows(`select user_id,mode,rating,games,losses from public.ratings order by mode,user_id`),
    ledger:await db.rows(`select game_id,user_id,mode,delta,recorded_at from public.rating_ledger order by mode,game_id,user_id`)})
