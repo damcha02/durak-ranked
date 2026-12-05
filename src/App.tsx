@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { authLinkError, configured, errorMessage, recoveryLink, rpc, supabase } from './lib'
 import type { Profile } from './lib'
 import { readShowChances, saveShowChances } from './lossChance'
+import { cancelOnlineSignIn, continueToDurakOnline, pendingOnlineSignIn } from './onlineSignIn'
 import { AuthScreen, NewPasswordScreen } from './screens/AuthScreen'
 import { FriendStats, FriendsScreen } from './screens/FriendsScreen'
 import { HistoryScreen } from './screens/HistoryScreen'
@@ -34,6 +35,8 @@ export default function App() {
   const [theme, setThemeState] = useState<Theme>(readTheme)
   // True from opening a password-reset link until the new password is saved.
   const [recovering, setRecovering] = useState(recoveryLink)
+  // Durak Online asked us to sign the player in there ("Sign in with Durak Ranked")
+  const [onlineSignIn, setOnlineSignIn] = useState(pendingOnlineSignIn)
   const [showChances, setShowChancesState] = useState(readShowChances)
   const setShowChances = (show: boolean) => {
     setShowChancesState(show)
@@ -188,6 +191,17 @@ export default function App() {
         }}
       />,
     )
+  if (onlineSignIn)
+    return themed(
+      <OnlineSignInScreen
+        signInState={onlineSignIn}
+        username={profile?.username}
+        onCancel={() => {
+          cancelOnlineSignIn()
+          setOnlineSignIn(null)
+        }}
+      />,
+    )
   const initials = (profile?.username || 'U').slice(0, 2).toUpperCase()
   const go = (p: Page) => {
     setTableId(null)
@@ -310,5 +324,39 @@ export default function App() {
         </div>
       )}
     </div>,
+  )
+}
+
+/** Signed in here and asked by Durak Online: sends the player straight back, signed in. */
+function OnlineSignInScreen({
+  signInState,
+  username,
+  onCancel,
+}: {
+  signInState: string
+  username?: string
+  onCancel: () => void
+}) {
+  const [error, setError] = useState('')
+  const go = useCallback(() => {
+    setError('')
+    continueToDurakOnline(signInState).catch(e => setError(errorMessage(e)))
+  }, [signInState])
+  useEffect(go, [go])
+  return (
+    <div className="loading" role="status">
+      <Brand />
+      {error ? (
+        <>
+          <p role="alert">{error}</p>
+          <Button onClick={go}>Try again</Button>
+        </>
+      ) : (
+        <p>Signing you in to Durak Online{username ? ` as ${username}` : ''}…</p>
+      )}
+      <Button kind="ghost" onClick={onCancel}>
+        Stay on {APP_NAME}
+      </Button>
+    </div>
   )
 }
