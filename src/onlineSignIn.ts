@@ -63,6 +63,12 @@ export async function continueToDurakOnline(state: string): Promise<void> {
     const answer = (body && typeof body === 'object' ? body : {}) as { code?: unknown; error?: unknown }
     if (!res.ok || typeof answer.code !== 'string' || !CODE.test(answer.code)) {
       if (res.status === 404) throw new Error('Signing in to Durak Online is not available yet.')
+      if (res.status === 401) {
+        // this tab's sign-in was ended elsewhere (e.g. "sign out everywhere"): sign in again here,
+        // then the App shows this screen again and we continue (the pending state is kept)
+        await supabase.auth.signOut({ scope: 'local' })
+        throw new Error('Please sign in to Durak Ranked again.')
+      }
       throw new Error(
         typeof answer.error === 'string' ? answer.error : 'Could not sign you in to Durak Online.',
       )

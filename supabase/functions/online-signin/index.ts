@@ -40,9 +40,14 @@ Deno.serve(async request=>{
 
   try{
     const jwt=(request.headers.get('authorization')||'').replace(/^Bearer\s+/i,'')
-    if(!jwt||jwt.length>4096)return respond({error:'Not signed in'},401,origin)
+    if(!jwt||jwt.length>4096)return respond({error:'Not signed in (no session sent)'},401,origin)
     const {data:{user},error:userError}=await admin.auth.getUser(jwt)
-    if(userError||!user)return respond({error:'Not signed in'},401,origin)
+    if(userError||!user){
+      // the reason is about the caller's own token (expired, wrong project, …), never the token itself
+      const reason=(userError?.message??'no user').slice(0,160)
+      console.error('Online sign-in: session refused',reason)
+      return respond({error:`Not signed in (${reason})`},401,origin)
+    }
 
     const {data:allowed,error:limitError}=await admin.rpc('username_signin_rate_limit',{
       p_key_hash:await sha256(`online-signin:${user.id}`),p_max_attempts:20,p_window_seconds:600
