@@ -1,6 +1,14 @@
 import { Camera, RefreshCw, Snowflake, Trophy } from 'lucide-react'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { RATING_MODES, TABLE_MODES, durakOnlineRankedUrl, modeGames, modeInfo, rpc } from '../lib'
+import {
+  RATING_MODES,
+  TABLE_MODES,
+  durakOnlineRankedUrl,
+  modeGames,
+  modeInfo,
+  openDurakOnline,
+  rpc,
+} from '../lib'
 import type { Mode, ModeInfo, Profile, Rating, TableRow } from '../lib'
 import { dayName, featuredTournament, tournamentDaysLeft, tournamentPhase } from '../anniversary'
 import {
@@ -95,7 +103,7 @@ export function HomeScreen({
   const create = () => {
     if (mode === 'online') {
       // online games are played on Durak Online; its ranked rooms count for the Online rating
-      window.location.assign(durakOnlineRankedUrl())
+      openDurakOnline(durakOnlineRankedUrl())
       return
     }
     void action(async () => {

@@ -45,6 +45,28 @@ export const DURAK_ONLINE_URL = (import.meta.env.VITE_DURAK_ONLINE_URL || 'https
 )
 // Durak Online opens with the sign-in and a ranked room prepared
 export const durakOnlineRankedUrl = () => `${DURAK_ONLINE_URL}/?ranked=1`
+
+/** True when Durak Ranked runs as an installed app (home screen), not in a browser tab. */
+export const runsAsApp = () =>
+  window.matchMedia('(display-mode: standalone)').matches ||
+  (navigator as Navigator & { standalone?: boolean }).standalone === true // iOS Safari
+
+/**
+ * Opens Durak Online. In a browser tab it simply replaces the page. In the installed app it opens
+ * in the browser instead: otherwise Durak Online would load inside the Durak Ranked app window.
+ * Must be called directly from a click (a new window opened later is blocked as a popup).
+ */
+export function openDurakOnline(url: string) {
+  if (!runsAsApp()) {
+    window.location.assign(url)
+    return
+  }
+  const link = document.createElement('a')
+  link.href = url
+  link.target = '_blank'
+  link.rel = 'noopener noreferrer'
+  link.click()
+}
 const LEGACY_MODES: ModeInfo[] = [
   {
     id: 'double_single',
