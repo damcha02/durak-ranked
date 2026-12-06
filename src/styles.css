@@ -3878,3 +3878,37 @@ select {
   opacity: 1;
   cursor: default;
 }
+
+/* Home: the small "Rules" link under the greeting (like Durak Online's under its logo), and the rules sheet */
+.rulesLink {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font: italic 1.05rem Georgia, 'Times New Roman', serif;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  opacity: 0.8;
+}
+.rulesLink:hover,
+.rulesLink:focus-visible {
+  opacity: 1;
+}
+.rulesBody {
+  display: grid;
+  gap: 14px;
+  line-height: 1.45;
+}
+.rulesBody h3 {
+  margin: 0 0 4px;
+  font-size: 1.05rem;
+}
+.rulesBody ul {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 4px;
+}

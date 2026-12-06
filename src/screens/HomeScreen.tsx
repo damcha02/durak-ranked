@@ -11,6 +11,7 @@ import {
 } from '../lib'
 import type { Mode, ModeInfo, Profile, Rating, TableRow } from '../lib'
 import { dayName, featuredTournament, tournamentDaysLeft, tournamentPhase } from '../anniversary'
+import { RulesLink } from '../Rules'
 import {
   Avatar,
   Button,
@@ -271,6 +272,7 @@ export function HomeScreen({
         {greeting()}, {profile?.username || 'friend'}
       </h1>
       {status && <p>{status}</p>}
+      <RulesLink />
     </section>
   )
   const banner = <TournamentBanner openRankings={openRankings} />
