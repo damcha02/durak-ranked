@@ -1,6 +1,6 @@
 import { ChevronDown, LogOut } from 'lucide-react'
 import { useContext, useEffect, useState } from 'react'
-import { RATING_MODES, date, errorMessage, modeInfo, perModeRatings, rpc, supabase } from '../lib'
+import { RATING_MODES, date, errorMessage, modeGames, modeInfo, perModeRatings, rpc, supabase } from '../lib'
 import type { Mode, Profile, Rating } from '../lib'
 import { streakLabel, streakPenaltyNext } from '../lossStreak'
 import type { RatedGame } from '../ratingChart'
@@ -133,13 +133,33 @@ export function ProfileScreen({
       live = false
     }
   }, [chartMode, me])
-  // Natural Durak results by table size (3–8 players), from public.my_player_count_stats.
+  // In words, which games the statistics count: "Physical and Online" for the Total.
+  const statsGames = modeGames(chartMode || 'total')
+  // The last rating changes in the picked rating, newest first, from the chart's history. For the Total
+  // each row names the mode the game was played in (from the per-mode ledger).
+  const gameMode = new Map(ledger.map(l => [l.game_id, l.mode]))
+  const recentChanges =
+    chart && chart.mode === chartMode
+      ? chart.games
+          .slice(-8)
+          .reverse()
+          .map(g => ({
+            game_id: g.game_id,
+            delta: Number(g.delta),
+            at: g.finalized_at || g.played_at,
+            mode: chart.mode === 'total' ? gameMode.get(g.game_id) || chart.mode : chart.mode,
+          }))
+      : null
+  // The statistics below the chart follow the rating picked for it (Total, Physical or Online).
+  // Results by table size (3–8 players), from public.my_player_count_stats.
   const [bySize, setBySize] = useState<
     { player_count: number; games: number; losses: number; elo_change: number | string }[] | null
   >(null)
   useEffect(() => {
+    if (!chartMode) return
     let live = true
-    rpc<typeof bySize>('my_player_count_stats', { p_mode: 'natural' })
+    setBySize(null)
+    rpc<typeof bySize>('my_player_count_stats', { p_mode: chartMode })
       .then(r => {
         if (live) setBySize(r || [])
       })
@@ -150,15 +170,17 @@ export function ProfileScreen({
     return () => {
       live = false
     }
-  }, [me, ratings])
-  // Natural Durak: losses Elo expected (from everyone's pre-round rating) against actual ones (public.my_expected_losses).
+  }, [me, ratings, chartMode])
+  // Losses Elo expected (from everyone's pre-round rating) against actual ones (public.my_expected_losses).
   const [expectation, setExpectation] = useState<
     | { player_count: number; games: number; losses: number | string; expected_losses: number | string }[]
     | null
   >(null)
   useEffect(() => {
+    if (!chartMode) return
     let live = true
-    rpc<NonNullable<typeof expectation>>('my_expected_losses', { p_mode: 'natural' })
+    setExpectation(null)
+    rpc<NonNullable<typeof expectation>>('my_expected_losses', { p_mode: chartMode })
       .then(r => {
         if (live) setExpectation(r || [])
       })
@@ -169,12 +191,14 @@ export function ProfileScreen({
     return () => {
       live = false
     }
-  }, [me, ratings])
-  // Natural Durak: how often you lose with each player at the table, against your fair share (public.my_table_effect).
+  }, [me, ratings, chartMode])
+  // How often you lose with each player at the table, against your fair share (public.my_table_effect).
   const [mates, setMates] = useState<TableMate[] | null>(null)
   useEffect(() => {
+    if (!chartMode) return
     let live = true
-    rpc<TableMate[]>('my_table_effect', { p_mode: 'natural' })
+    setMates(null)
+    rpc<TableMate[]>('my_table_effect', { p_mode: chartMode })
       .then(r => {
         if (live)
           setMates(
@@ -188,7 +212,7 @@ export function ProfileScreen({
     return () => {
       live = false
     }
-  }, [me, ratings])
+  }, [me, ratings, chartMode])
   const saveName = () =>
     void action(async () => {
       await rpc('set_username', { p_username: name.trim() })
@@ -378,8 +402,9 @@ export function ProfileScreen({
       {total >= 10 ? (
         <section className="stack sm" aria-labelledby="stats-title">
           <h2 id="stats-title">Statistics</h2>
-          <h3 className="subTitle">Rating over time</h3>
           {chartMode && <ModeChips mode={chartMode} setMode={setChartMode} />}
+          <p className="fieldHint">Everything below counts {statsGames} games.</p>
+          <h3 className="subTitle">Rating over time</h3>
           <div className="chartCard">
             <h3>{modeInfo(chartMode || 'natural').name}</h3>
             {chartError ? (
@@ -469,7 +494,7 @@ export function ProfileScreen({
                     })}
                   </ul>
                   <p className="fieldHint">
-                    Over {games} rated Natural Durak {games === 1 ? 'game' : 'games'}. Expected losses add up
+                    Over {games} rated {statsGames} {games === 1 ? 'game' : 'games'}. Expected losses add up
                     each game's chance of you being the Durak, from everyone's Elo when the round started (the
                     same estimate shown at the table). A shared loss is split between the players who shared
                     it. Fewer losses than expected means you're playing better than your rating says; more
@@ -480,7 +505,7 @@ export function ProfileScreen({
             })()
           ) : (
             <p className="emptyNote">
-              Finish a rated Natural Durak game to compare your losses with what Elo expected.
+              Finish a rated {statsGames} game to compare your losses with what Elo expected.
             </p>
           )}
           <h3 className="subTitle">Durak by number of players</h3>
@@ -512,7 +537,7 @@ export function ProfileScreen({
             })}
           </ul>
           <p className="fieldHint">
-            Rated Natural Durak games only. Fair share is how often you'd lose if everyone played equally well
+            Rated {statsGames} games only. Fair share is how often you'd lose if everyone played equally well
             (1 in 3 at a 3-player table, 1 in 4 at 4, and so on); the number on the right is your net Elo
             change at that table size.
           </p>
@@ -557,32 +582,38 @@ export function ProfileScreen({
                 })}
               </ul>
               <p className="fieldHint">
-                Rated Natural Durak games with at least {MIN_TABLE_GAMES} games together. The number on the
+                Rated {statsGames} games with at least {MIN_TABLE_GAMES} games together. The number on the
                 right is how much more (+) or less (−) often you lose with them at the table than your fair
                 share, in percentage points.
               </p>
             </>
           ) : (
             <p className="emptyNote">
-              Play {MIN_TABLE_GAMES} Natural Durak games with someone to see how you do when they're at the
+              Play {MIN_TABLE_GAMES} {statsGames} games with someone to see how you do when they're at the
               table.
             </p>
           )}
           <h3 className="subTitle">Recent rating changes</h3>
-          <ul className="modeRows">
-            {ledger.slice(0, 8).map(entry => (
-              <li key={entry.game_id} className="modeRow">
-                <span className="modeText">
-                  <b>{modeInfo(entry.mode).name}</b>
-                  <small>{date(entry.recorded_at)}</small>
-                </span>
-                <strong className={`modeRowRating ${entry.delta < 0 ? 'lossDelta' : 'gainDelta'}`}>
-                  {entry.delta >= 0 ? '+' : '−'}
-                  {Math.abs(entry.delta).toFixed(1)}
-                </strong>
-              </li>
-            ))}
-          </ul>
+          {!recentChanges ? (
+            <p className="emptyNote">Loading…</p>
+          ) : !recentChanges.length ? (
+            <p className="emptyNote">No rated {statsGames} games yet.</p>
+          ) : (
+            <ul className="modeRows">
+              {recentChanges.map(entry => (
+                <li key={entry.game_id} className="modeRow">
+                  <span className="modeText">
+                    <b>{modeInfo(entry.mode).name}</b>
+                    <small>{date(entry.at)}</small>
+                  </span>
+                  <strong className={`modeRowRating ${entry.delta < 0 ? 'lossDelta' : 'gainDelta'}`}>
+                    {entry.delta >= 0 ? '+' : '−'}
+                    {Math.abs(entry.delta).toFixed(1)}
+                  </strong>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       ) : (
         <section className="unlock" aria-labelledby="stats-title">

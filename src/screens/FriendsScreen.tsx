@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { errorMessage, modeInfo, perModeRatings, rpc, supabase } from '../lib'
+import { errorMessage, modeGames, modeInfo, perModeRatings, rpc, supabase } from '../lib'
 import type { HistoryGame, Mode, Rating } from '../lib'
 import type { RatedGame } from '../ratingChart'
 import { RatingChart } from '../RatingChart'
@@ -366,7 +366,8 @@ type DuelRow = { games: number; my_losses: number; their_losses: number; both_lo
 
 function Duel({ friends }: { friends: { id: string; name: string }[] }) {
   const [pick, setPick] = useState(''),
-    [duel, setDuel] = useState<{ id: string; row: DuelRow } | null>(null),
+    [mode, setMode] = useState<Mode>('total'),
+    [duel, setDuel] = useState<{ id: string; mode: Mode; row: DuelRow } | null>(null),
     [error, setError] = useState('')
   useEffect(() => {
     if (pick && !friends.some(f => f.id === pick)) setPick('')
@@ -375,9 +376,9 @@ function Duel({ friends }: { friends: { id: string; name: string }[] }) {
     if (!pick) return
     let live = true
     setError('')
-    rpc<DuelRow[]>('duel_stats', { p_friend: pick, p_mode: 'natural' })
+    rpc<DuelRow[]>('duel_stats', { p_friend: pick, p_mode: mode })
       .then(r => {
-        if (live) setDuel({ id: pick, row: r[0] })
+        if (live) setDuel({ id: pick, mode, row: r[0] })
       })
       .catch(e => {
         if (live) setError(errorMessage(e))
@@ -385,9 +386,10 @@ function Duel({ friends }: { friends: { id: string; name: string }[] }) {
     return () => {
       live = false
     }
-  }, [pick])
+  }, [pick, mode])
   const them = friends.find(f => f.id === pick)?.name || '',
-    d = duel?.id === pick ? duel.row : null
+    d = duel?.id === pick && duel.mode === mode ? duel.row : null,
+    games = modeGames(mode)
   const decided = d ? d.my_losses + d.their_losses : 0,
     neither = d ? d.games - d.my_losses - d.their_losses + d.both_lost : 0,
     mine = decided ? Math.round((100 * d!.my_losses) / decided) : 50
@@ -407,6 +409,7 @@ function Duel({ friends }: { friends: { id: string; name: string }[] }) {
           </option>
         ))}
       </select>
+      {pick && <ModeChips mode={mode} setMode={setMode} />}
       {pick &&
         (error ? (
           <p className="emptyNote" role="alert">
@@ -416,7 +419,7 @@ function Duel({ friends }: { friends: { id: string; name: string }[] }) {
           <p className="emptyNote">Loading…</p>
         ) : !d.games ? (
           <p className="emptyNote">
-            You and {them} haven't finished a rated Natural Durak game together yet.
+            You and {them} haven't finished a rated {games} game together yet.
           </p>
         ) : (
           <div className="duelCard">
@@ -449,7 +452,7 @@ function Duel({ friends }: { friends: { id: string; name: string }[] }) {
               </div>
             )}
             <p className="fieldHint">
-              {d.games} rated Natural Durak {d.games === 1 ? 'game' : 'games'} together
+              {d.games} rated {games} {d.games === 1 ? 'game' : 'games'} together
               {neither > 0 && `; in ${neither} someone else was the Durak`}
               {d.both_lost > 0 &&
                 `; ${d.both_lost} shared ${d.both_lost === 1 ? 'loss' : 'losses'} between you two`}

@@ -99,4 +99,37 @@ describe('total rating', ()=>{
   const rows=await db.rpcRows<{user_id:string;games:number}>(a,'tournament_standings',['christmas-2026'])
   expect(Object.fromEntries(rows.map(r=>[r.user_id,r.games]))).toEqual({[a]:2,[b]:2,[c]:2,[d]:1})
  })
+ it('statistics and duels work for Online and the Total (migration 202612060001)', async ()=>{
+  const {db,players:[a,b,c,d]}=await setup()
+  await db.insertRound('natural',[a,b,c],[{losers:[a]}],minutesAgo(60))
+  await db.rebuild('natural')
+  await bookOnline(db,'game-0001',[a,b,c,d],a,minutesAgo(40))
+  await bookOnline(db,'game-0002',[a,b,c,d],b,minutesAgo(20))
+  type Size={player_count:number;games:number;losses:number;elo_change:string}
+  const size=async(m:string)=>(await db.rpcRows<Size>(a,'my_player_count_stats',[m])).map(r=>[r.player_count,r.games,r.losses])
+  expect(await size('natural')).toEqual([[3,1,1]])
+  expect(await size('online')).toEqual([[4,2,1]])
+  expect(await size('total')).toEqual([[3,1,1],[4,2,1]])
+  // the Total's Elo change adds up to the Total rating
+  const tot=await db.rpcRows<Size>(a,'my_player_count_stats',['total'])
+  expect(1200+tot.reduce((s,r)=>s+Number(r.elo_change),0)).toBeCloseTo((await db.ratings('total'))[a].rating,1)
+
+  type Exp={player_count:number;games:number;losses:string;expected_losses:string}
+  const exp=await db.rpcRows<Exp>(a,'my_expected_losses',['total'])
+  expect(exp.map(r=>[r.player_count,r.games,Number(r.losses)])).toEqual([[3,1,1],[4,2,1]])
+  expect(Number(exp[0].expected_losses)).toBeCloseTo(1/3,4) // everyone at 1200 before the first game
+  expect(Number(exp[1].expected_losses)).toBeGreaterThan(0)
+
+  const mates=await db.rpcRows<{user_id:string;games:number}>(a,'my_table_effect',['total'])
+  expect(Object.fromEntries(mates.map(m=>[m.user_id,m.games]))).toEqual({[b]:3,[c]:3,[d]:2})
+  expect(await db.rpcRows(a,'my_table_effect',['online'])).toHaveLength(3)
+
+  await db.rpc(a,'send_friend_request',['boris'])
+  await db.rpc(b,'respond_friend_request',[a,true])
+  type Duel={games:number;my_losses:number;their_losses:number}
+  const duel=async(m:string)=>(await db.rpcRows<Duel>(a,'duel_stats',[b,m]))[0]
+  expect(await duel('total')).toMatchObject({games:3,my_losses:2,their_losses:1})
+  expect(await duel('natural')).toMatchObject({games:1,my_losses:1,their_losses:0})
+  expect(await duel('online')).toMatchObject({games:2,my_losses:1,their_losses:1})
+ })
 })
