@@ -54,6 +54,16 @@ describe('online results from Durak Online', ()=>{
   expect(t.closed).toBe(true)
  })
 
+ it('names the Durak Online game in the history (for its replay), only for online games', async ()=>{
+  const {db,players:[a,b,c]}=await setup()
+  const ref='0123456789abcdef0123456789abcdef'
+  const id=await book(db,{ref,players:[a,b,c],durak:b})
+  for(const u of [a,b,c]){
+   const history=await db.rpcRows<{game_id:string;game_ref:string|null}>(u,'my_game_history',[null,20])
+   expect(history.map(h=>[h.game_id,h.game_ref])).toEqual([[id,ref]])
+  }
+ })
+
  it('books the same game only once (a retry after a timeout)', async ()=>{
   const {db,players:[a,b,c]}=await setup()
   const first=await book(db,{players:[a,b,c],durak:b})
