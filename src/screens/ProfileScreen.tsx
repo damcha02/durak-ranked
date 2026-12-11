@@ -46,6 +46,37 @@ type TableMate = {
 
 const MIN_TABLE_GAMES = 5
 
+// Seats in Online games (public.my_seat_stats): the player before you attacks you, you attack the
+// player after you, and in a 4 player game the player opposite is your alliance partner. For the
+// alliance, a game is lost when either of you is the Durak (fair share: 2 of 4).
+type SeatRow = {
+  relation: 'before' | 'after' | 'opposite'
+  user_id: string
+  username: string
+  games: number
+  losses: number
+  their_losses: number
+  team_losses: number
+  expected_losses: number | string
+  expected_team_losses: number | string
+}
+const SEATS = [
+  { id: 'before', pick: 'Worst neighbour before you', list: 'Before you', hint: 'attacks you' },
+  { id: 'after', pick: 'Worst neighbour after you', list: 'After you', hint: 'you attack them' },
+  {
+    id: 'opposite',
+    pick: 'Best alliance partner',
+    list: 'Opposite you',
+    hint: 'your partner in 4-player games',
+  },
+] as const
+const MIN_SEAT_GAMES = 3
+const seatLost = (r: SeatRow) => (r.relation === 'opposite' ? r.team_losses : r.losses)
+const seatFair = (r: SeatRow) =>
+  Number(r.relation === 'opposite' ? r.expected_team_losses : r.expected_losses)
+/** Percentage points by which the losses in this seat exceed the fair share, like tableEffect. */
+const seatEffect = (r: SeatRow) => (100 * (seatLost(r) - seatFair(r))) / r.games
+
 /** Percentage points by which your loss rate with this player at the table exceeds your fair share. */
 const tableEffect = (m: TableMate) => (100 * (m.losses - Number(m.expected_losses))) / m.games
 
@@ -108,8 +139,6 @@ export function ProfileScreen({
   }, [me])
   const played = perModeRatings(ratings),
     total = played.reduce((s, r) => s + r.games, 0),
-    losses = played.reduce((s, r) => s + r.losses, 0),
-    wins = Math.max(0, total - losses),
     who = profile?.username || ''
   // Rating over time, one rating at a time (the Total first), from the server's replay-ordered history.
   const [chartMode, setChartMode] = useState<Mode | null>(null),
@@ -135,6 +164,10 @@ export function ProfileScreen({
   }, [chartMode, me])
   // In words, which games the statistics count: "Physical and Online" for the Total.
   const statsGames = modeGames(chartMode || 'total')
+  // the games of the selected rating (the Total counts Physical and Online together)
+  const statsRating = ratings.find(r => r.mode === (chartMode || 'total')),
+    statsTotal = statsRating?.games || 0,
+    statsWins = Math.max(0, statsTotal - (statsRating?.losses || 0))
   // The last rating changes in the picked rating, newest first, from the chart's history. For the Total
   // each row names the mode the game was played in (from the per-mode ledger).
   const gameMode = new Map(ledger.map(l => [l.game_id, l.mode]))
@@ -213,6 +246,23 @@ export function ProfileScreen({
       live = false
     }
   }, [me, ratings, chartMode])
+  // Seat neighbours and alliance partners; seats are only known for Online games.
+  const [seats, setSeats] = useState<SeatRow[] | null>(null)
+  useEffect(() => {
+    let live = true
+    setSeats(null)
+    rpc<SeatRow[]>('my_seat_stats')
+      .then(r => {
+        if (live) setSeats((r || []).sort((x, y) => seatEffect(y) - seatEffect(x)))
+      })
+      .catch(e => {
+        console.error(e)
+        if (live) setSeats([])
+      })
+    return () => {
+      live = false
+    }
+  }, [me, ratings])
   const saveName = () =>
     void action(async () => {
       await rpc('set_username', { p_username: name.trim() })
@@ -296,20 +346,30 @@ export function ProfileScreen({
           </div>
         </header>
       )}
-      <dl className="statRow">
-        <div>
-          <dt>Games</dt>
-          <dd>{total}</dd>
-        </div>
-        <div>
-          <dt>Wins</dt>
-          <dd>{wins}</dd>
-        </div>
-        <div>
-          <dt>Losses</dt>
-          <dd>{losses}</dd>
-        </div>
-      </dl>
+      {(['natural', 'online'] as const).map(m => {
+        const r = ratings.find(x => x.mode === m),
+          g = r?.games || 0,
+          l = r?.losses || 0
+        return (
+          <div key={m} className="statRowBlock">
+            <p className="statRowLabel">{modeInfo(m).name}</p>
+            <dl className="statRow">
+              <div>
+                <dt>Games</dt>
+                <dd>{g}</dd>
+              </div>
+              <div>
+                <dt>Wins</dt>
+                <dd>{Math.max(0, g - l)}</dd>
+              </div>
+              <div>
+                <dt>Losses</dt>
+                <dd>{l}</dd>
+              </div>
+            </dl>
+          </div>
+        )
+      })}
       <section aria-labelledby="my-ratings-title">
         <h2 id="my-ratings-title" className="sectionTitle">
           Your ratings
@@ -425,7 +485,7 @@ export function ProfileScreen({
           <dl className="statsGrid">
             <div>
               <dt>Win rate</dt>
-              <dd>{total ? Math.round((100 * wins) / total) : 0}%</dd>
+              <dd>{statsTotal ? Math.round((100 * statsWins) / statsTotal) : 0}%</dd>
             </div>
             <div>
               <dt>Honest self-votes</dt>
@@ -437,7 +497,7 @@ export function ProfileScreen({
             </div>
             <div>
               <dt>Games with a result</dt>
-              <dd>{total}</dd>
+              <dd>{statsTotal}</dd>
             </div>
           </dl>
           <h3 className="subTitle">Expected vs. actual losses</h3>
@@ -592,6 +652,76 @@ export function ProfileScreen({
               Play {MIN_TABLE_GAMES} {statsGames} games with someone to see how you do when they're at the
               table.
             </p>
+          )}
+          {chartMode === 'online' && (
+            <>
+              <h3 className="subTitle">Seats</h3>
+              {!seats ? (
+                <p className="emptyNote">Loading…</p>
+              ) : seats.length ? (
+                <>
+                  <dl className="statsGrid seatGrid">
+                    {SEATS.map(seat => {
+                      const rows = seats.filter(r => r.relation === seat.id && r.games >= MIN_SEAT_GAMES)
+                      // seats is sorted worst first: the worst neighbour is the first, the best partner the last
+                      const top = seat.id === 'opposite' ? rows[rows.length - 1] : rows[0]
+                      return (
+                        <div key={seat.id}>
+                          <dt>{seat.pick}</dt>
+                          <dd>{top ? top.username : '—'}</dd>
+                        </div>
+                      )
+                    })}
+                  </dl>
+                  {SEATS.map(seat => {
+                    const rows = seats.filter(r => r.relation === seat.id)
+                    if (!rows.length) return null
+                    return (
+                      <div key={seat.id}>
+                        <h4 className="subTitle">
+                          {seat.list} <small>({seat.hint})</small>
+                        </h4>
+                        <ul className="modeRows">
+                          {rows.map(r => {
+                            const e = Math.round(seatEffect(r))
+                            return (
+                              <li key={r.user_id} className="modeRow">
+                                <span className="modeText">
+                                  <b>
+                                    <PlayerName id={r.user_id} name={r.username} />
+                                  </b>
+                                  <small>
+                                    {r.games} {r.games === 1 ? 'game' : 'games'} ·{' '}
+                                    {seat.id === 'opposite' ? 'one of you lost' : 'you lost'} {seatLost(r)} (
+                                    {Math.round((100 * seatLost(r)) / r.games)}%, fair share{' '}
+                                    {Math.round((100 * seatFair(r)) / r.games)}%)
+                                  </small>
+                                </span>
+                                <strong
+                                  className={`modeRowRating ${e > 0 ? 'lossDelta' : e < 0 ? 'gainDelta' : ''}`}
+                                >
+                                  {e > 0 ? '+' : e < 0 ? '−' : '±'}
+                                  {Math.abs(e)}%
+                                </strong>
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      </div>
+                    )
+                  })}
+                  <p className="fieldHint">
+                    Physical tables have no seat order, so seats are only counted online. The player before
+                    you attacks you, and you attack the player after you. Your alliance partner sits opposite
+                    you at a 4-player table, and the two of you lose a game when either of you is the Durak.
+                    The number on the right is how much more (+) or less (−) often that happens than the fair
+                    share, in percentage points. A player needs {MIN_SEAT_GAMES} games in a seat to be picked.
+                  </p>
+                </>
+              ) : (
+                <p className="emptyNote">Play ranked games on Durak Online to see who sits next to you.</p>
+              )}
+            </>
           )}
           <h3 className="subTitle">Recent rating changes</h3>
           {!recentChanges ? (

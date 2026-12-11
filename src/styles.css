@@ -1732,6 +1732,14 @@ select {
   align-items: center;
   padding: 12px 4px;
 }
+.statRowLabel {
+  margin: 8px 0 2px;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
 .statRow > div + div {
   border-left: 1px solid var(--line);
 }
@@ -1903,6 +1911,17 @@ select {
   margin: 0;
   font: 700 1.375rem var(--serif);
   color: var(--ink);
+}
+.seatGrid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.seatGrid dd {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  .seatGrid {
+    grid-template-columns: 1fr;
+  }
 }
 .chartCard {
   padding: 14px;
