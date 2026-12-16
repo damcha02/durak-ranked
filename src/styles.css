@@ -1904,6 +1904,17 @@ select {
   font: 700 1.375rem var(--serif);
   color: var(--ink);
 }
+.seatGrid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.seatGrid dd {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  .seatGrid {
+    grid-template-columns: 1fr;
+  }
+}
 .chartCard {
   padding: 14px;
   border: 1px solid var(--line);
@@ -3911,4 +3922,44 @@ select {
   padding-left: 20px;
   display: grid;
   gap: 4px;
+}
+/* Profile: your games by rating (Total, Physical, Online) */
+.statTable {
+  width: 100%;
+  border-collapse: collapse;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.statTable th,
+.statTable td {
+  padding: 10px 4px;
+  text-align: center;
+}
+.statTable thead th {
+  padding-bottom: 4px;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.statTable tbody th {
+  text-align: left;
+  font-weight: 600;
+}
+.statTable tbody td {
+  font: 700 1.125rem/1.2 var(--serif);
+}
+.statTable tbody tr + tr {
+  border-top: 1px solid var(--line);
+}
+.statTableTotal th,
+.statTableTotal td {
+  color: var(--ink);
+}
+.statTable tbody tr:not(.statTableTotal) td {
+  font-size: 1rem;
+  color: var(--ink-soft);
+}
+[data-theme='blue'] .statTable tbody td {
+  font-family: var(--sans);
 }
