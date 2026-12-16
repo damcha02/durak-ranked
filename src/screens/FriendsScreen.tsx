@@ -6,6 +6,7 @@ import { RatingChart } from '../RatingChart'
 import { Standings } from './LeaderboardScreen'
 import { elo, resultText } from './HistoryScreen'
 import {
+  Avatar,
   Button,
   MIN_FRIEND_GAMES,
   MODE_CARD,
@@ -15,6 +16,7 @@ import {
   deltaClass,
   formatRating,
   signed,
+  useBlue,
 } from '../ui'
 import type { Action } from '../ui'
 
@@ -345,6 +347,7 @@ export function FriendsScreen({ me, action, busy }: { me: string; action: Action
             .sort((x, y) => x.name.localeCompare(y.name))}
         />
       )}
+      {accepted.length > 0 && <LuckRanking me={me} friendsKey={key} />}
       {accepted.length > 0 && (
         <section aria-label="Standings among friends">
           <h2 className="listLabel">Standings with friends</h2>
@@ -359,6 +362,113 @@ export function FriendsScreen({ me, action, busy }: { me: string; action: Action
         </section>
       )}
     </div>
+  )
+}
+
+// Luck in Online games (public.friends_luck): how many percentage points the cards lowered each
+// player's Durak chance, per game, from Durak Online's game analysis. Positive is lucky.
+type LuckRow = {
+  user_id: string
+  username: string
+  games: number
+  luck: number | string
+  avg_luck: number | string
+  avg_deal: number | string
+  avg_draws: number | string
+}
+const MIN_LUCK_GAMES = 3
+const points = (x: number | string) => {
+  const n = Math.round(Number(x) * 10) / 10
+  return `${n > 0 ? '+' : n < 0 ? '\u2212' : '\u00B1'}${Math.abs(n).toFixed(1)}`
+}
+
+function LuckRanking({ me, friendsKey }: { me: string; friendsKey: string }) {
+  const blue = useBlue()
+  const [rows, setRows] = useState<LuckRow[] | null>(null),
+    [error, setError] = useState('')
+  useEffect(() => {
+    let live = true
+    setError('')
+    rpc<LuckRow[]>('friends_luck')
+      .then(r => {
+        if (live) setRows(r || [])
+      })
+      .catch(e => {
+        if (live) setError(errorMessage(e))
+      })
+    return () => {
+      live = false
+    }
+  }, [me, friendsKey])
+  // ranked: enough games, luckiest first (the server sorts by the average); the rest below
+  const ranked = (rows || []).filter(r => r.games >= MIN_LUCK_GAMES),
+    unranked = (rows || []).filter(r => r.games < MIN_LUCK_GAMES)
+  const row = (r: LuckRow, position: number | null) => {
+    const avg = Number(r.avg_luck),
+      who = r.user_id === me ? 'You' : r.username
+    return (
+      <li key={r.user_id} className={`rankRow ${r.user_id === me ? 'mine' : ''}`}>
+        <span className="position" aria-hidden="true">
+          {position ?? '–'}
+        </span>
+        {blue ? (
+          <Avatar id={r.user_id} name={r.username} me={me} />
+        ) : (
+          <span className="playerAvatar" aria-hidden="true">
+            {r.username.slice(0, 2).toUpperCase()}
+          </span>
+        )}
+        <span className={blue ? 'rowText' : 'rankName'}>
+          {blue ? (
+            <b>
+              <PlayerName id={r.user_id} name={who} />
+            </b>
+          ) : (
+            <strong>
+              <PlayerName id={r.user_id} name={who} />
+            </strong>
+          )}
+          <small>
+            {r.games} {r.games === 1 ? 'game' : 'games'} · deal {points(r.avg_deal)} · draws{' '}
+            {points(r.avg_draws)}
+            {position === null && ` · ${MIN_LUCK_GAMES} games to rank`}
+          </small>
+        </span>
+        <span
+          className={`${blue ? 'rowValue' : 'rankScore'} ${avg > 0 ? 'gainDelta' : avg < 0 ? 'lossDelta' : ''}`}
+          aria-label={`${points(avg)} points of luck per game`}
+        >
+          {points(avg)}
+        </span>
+      </li>
+    )
+  }
+  return (
+    <section aria-labelledby="luck-title" className="stack sm">
+      <h2 id="luck-title" className="listLabel">
+        Luck ranking
+      </h2>
+      {error ? (
+        <p className="emptyNote" role="alert">
+          {error}
+        </p>
+      ) : !rows ? (
+        <p className="emptyNote">Loading…</p>
+      ) : rows.length ? (
+        <ol className={blue ? 'listCard' : 'rankList'}>
+          {ranked.map((r, i) => row(r, i + 1))}
+          {unranked.map(r => row(r, null))}
+        </ol>
+      ) : (
+        <p className="emptyNote">No luck measured yet. It comes with your ranked games on Durak Online.</p>
+      )}
+      <p className="fieldHint">
+        From Durak Online&apos;s game analysis of your ranked games: how many percentage points the cards
+        lowered (+) or raised (−) the Durak chance, on average per game. The deal is the first hand, the draws
+        are the cards taken from the deck later. Everyone&apos;s luck in a game adds up to zero, so over many
+        games it should even out.
+      </p>
+    </section>
   )
 }
 
