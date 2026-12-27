@@ -15,7 +15,8 @@ export const supabase = createClient(configured ? url : 'https://example.supabas
 // Two modes are played now: Physical (shown name of 'natural': one deck at a real table, rated by votes)
 // and Online (ranked rooms on Durak Online). The old modes are only kept so past games still show their
 // name in history; they cannot be started anymore (private.mode_settings, migration 202612040002).
-export type Mode = 'natural' | 'online' | 'total' | 'double_single' | 'single_double' | 'double_double'
+export type Mode =
+  'natural' | 'online' | 'speedrun' | 'total' | 'double_single' | 'single_double' | 'double_double'
 export type ModeInfo = { id: Mode; name: string; detail: string; min: number; max: number; games: number }
 export const MODES: ModeInfo[] = [
   { id: 'natural', name: 'Physical', detail: '1 deck · at the table', min: 3, max: 8, games: 1 },
@@ -34,7 +35,17 @@ export const TOTAL_MODE: ModeInfo = {
   max: 8,
   games: 1,
 }
-export const RATING_MODES: ModeInfo[] = [TOTAL_MODE, ...MODES]
+// Speedrun: ranked rooms on Durak Online with a clock for every move (migration 202612260002). A rating of
+// its own, not part of Online or the Total. The room is switched to it in Durak Online's lobby.
+export const SPEEDRUN_MODE: ModeInfo = {
+  id: 'speedrun',
+  name: 'Speedrun',
+  detail: 'Speedrun rooms on Durak Online',
+  min: 3,
+  max: 6,
+  games: 1,
+}
+export const RATING_MODES: ModeInfo[] = [TOTAL_MODE, ...MODES, SPEEDRUN_MODE]
 /** The rating rows of the played modes, without the Total (which counts the same games again). */
 export const perModeRatings = <R extends { mode: Mode }>(rs: R[]) => rs.filter(r => r.mode !== 'total')
 /** Which games count for a rating, in words: "Physical and Online" for the Total. */

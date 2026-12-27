@@ -7,7 +7,7 @@ describe('physical and online modes', ()=>{
   const db=await Db.create({allModesStartable:false})
   const [a]=await db.users('anna')
   await expect(db.rpc(a,'create_table',['natural',null])).resolves.toBeTruthy()
-  for(const mode of ['double_single','single_double','double_double','online'])
+  for(const mode of ['double_single','single_double','double_double','online','speedrun'])
    await expect(db.rpc(a,'create_table',[mode,null])).rejects.toThrow(/not available/)
  })
  it('every player has an Online rating starting at 1200', async ()=>{
