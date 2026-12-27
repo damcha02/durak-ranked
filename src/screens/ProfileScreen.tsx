@@ -361,7 +361,7 @@ export function ProfileScreen({
           </tr>
         </thead>
         <tbody>
-          {(['total', 'natural', 'online'] as const).map(m => {
+          {(['total', 'natural', 'online', 'speedrun'] as const).map(m => {
             const r = ratings.find(x => x.mode === m),
               g = r?.games || 0,
               l = Math.min(g, r?.losses || 0)

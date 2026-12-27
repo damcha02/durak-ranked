@@ -4,7 +4,7 @@ import {PGlite} from '@electric-sql/pglite'
 import {readdirSync,readFileSync} from 'node:fs'
 import {join} from 'node:path'
 
-export type Mode='natural'|'double_single'|'single_double'|'double_double'|'online'|'total'
+export type Mode='natural'|'double_single'|'single_double'|'double_double'|'online'|'speedrun'|'total'
 // the four table modes the rating logic was built for (online games are booked by Durak Online, not played at tables)
 export const MODES:Mode[]=['natural','double_single','single_double','double_double']
 const MIGRATIONS=join(import.meta.dirname,'../../supabase/migrations')
@@ -52,7 +52,7 @@ export class Db{
  /** Lets tests start tables in the old modes again (no-op before migration 202612040002). */
  async enableAllTableModes(){
   await this.pg.exec(`do $$ begin if to_regclass('private.mode_settings') is not null then
-   update private.mode_settings set startable=true where mode<>'online'; end if; end $$`)
+   update private.mode_settings set startable=true where mode::text not in ('online','speedrun'); end if; end $$`)
  }
  async applyMigration(file:string){await this.pg.exec(readFileSync(join(MIGRATIONS,file),'utf8'))}
  async rows<T=Record<string,unknown>>(sql:string,params:unknown[]=[]){return (await this.pg.query<T>(sql,params)).rows}
